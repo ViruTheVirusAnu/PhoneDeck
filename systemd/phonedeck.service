@@ -1,0 +1,14 @@
+[Unit]
+Description=PhoneDeck - control panel server for your Android phone
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.local/share/phonedeck/app
+ExecStart=%h/.local/share/phonedeck/venv/bin/python -m phonedeck
+Environment=PYTHONUNBUFFERED=1
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=default.target
