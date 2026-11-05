@@ -1,22 +1,39 @@
-"""Turns an allowlisted action into a real desktop effect."""
+"""Binds the built-in action types to their real effects on the desktop."""
 from . import media, system
-from .config import check_action
-from .system import ActionError
+from .errors import ActionError
+from .registry import REGISTRY
 
 __all__ = ["execute", "ActionError"]
 
 
+async def _media(action, cfg):
+    await media.control(cfg, action["value"])
+
+
+async def _volume(action, cfg):
+    await system.volume_action(action["value"])
+
+
+async def _volume_set(action, cfg):
+    await system.set_volume(action["level"])
+
+
+def _entry(cfg, key, entry_id):
+    return next(item for item in cfg[key] if item["id"] == entry_id)
+
+
+async def _app(action, cfg):
+    await system.launch(_entry(cfg, "apps", action["value"])["argv"])
+
+
+async def _command(action, cfg):
+    await system.launch(_entry(cfg, "commands", action["value"])["argv"])
+
+
+for _name, _handler in (("media", _media), ("volume", _volume), ("volume_set", _volume_set),
+                        ("app", _app), ("command", _command)):
+    REGISTRY.bind(_name, _handler)
+
+
 async def execute(action, cfg):
-    try:
-        action = check_action(action, cfg)
-    except ValueError as e:
-        raise ActionError(str(e))
-    t, v = action["type"], action["value"]
-    if t == "media":
-        await media.control(cfg, v)
-    elif t == "volume":
-        await system.volume_action(v)
-    elif t == "app":
-        await system.launch(next(a for a in cfg["apps"] if a["id"] == v)["argv"])
-    elif t == "command":
-        await system.launch(next(c for c in cfg["commands"] if c["id"] == v)["argv"])
+    await REGISTRY.execute(action, cfg)

@@ -8,9 +8,7 @@ import re
 import shutil
 import subprocess
 
-
-class ActionError(Exception):
-    """An error that is safe to show on the phone."""
+from .errors import ActionError  # noqa: F401  (re-exported: other modules import it from here)
 
 
 async def run(argv, timeout=3.0):
@@ -50,16 +48,23 @@ async def set_volume(level):
         pct = max(0, min(100, int(level)))
     except (TypeError, ValueError):
         raise ActionError("Volume must be a number from 0 to 100")
-    await run(["wpctl", "set-volume", SINK, f"{pct / 100:.2f}"])
+    await _wpctl(["set-volume", SINK, f"{pct / 100:.2f}"])
+
+
+async def _wpctl(args):
+    """Run wpctl and report a failure instead of ignoring it."""
+    rc, _, err = await run(["wpctl", *args])
+    if rc != 0:
+        raise ActionError((err.strip() or "wpctl could not change the volume")[:120])
 
 
 async def volume_action(value):
     if value == "up":
-        await run(["wpctl", "set-volume", "-l", "1.0", SINK, f"{STEP}+"])
+        await _wpctl(["set-volume", "-l", "1.0", SINK, f"{STEP}+"])
     elif value == "down":
-        await run(["wpctl", "set-volume", SINK, f"{STEP}-"])
+        await _wpctl(["set-volume", SINK, f"{STEP}-"])
     elif value == "mute":
-        await run(["wpctl", "set-mute", SINK, "toggle"])
+        await _wpctl(["set-mute", SINK, "toggle"])
     else:
         raise ActionError("Unknown volume action")
 

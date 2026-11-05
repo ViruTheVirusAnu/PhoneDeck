@@ -21,7 +21,8 @@ def lan_ip():
 
 
 def main():
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    level = os.environ.get("PHONEDECK_LOG_LEVEL", "INFO").upper()
+    logging.basicConfig(level=getattr(logging, level, logging.INFO), format="%(levelname)s %(name)s: %(message)s")
     try:
         cfg = cfgmod.load_config()
     except cfgmod.ConfigError as e:

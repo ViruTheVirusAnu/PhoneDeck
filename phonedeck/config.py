@@ -12,10 +12,16 @@ Safety rules this module follows:
 """
 import copy
 import json
+import logging
 import os
 import re
 import time
 from pathlib import Path
+
+from . import migrations
+from .registry import MEDIA_VALUES, REGISTRY, VOLUME_VALUES  # noqa: F401  (re-exported for older imports)
+
+log = logging.getLogger("phonedeck.config")
 
 CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "phonedeck"
 CONFIG_FILE = CONFIG_DIR / "config.json"
@@ -24,8 +30,6 @@ BACKUPS_KEPT = 5
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
-MEDIA_VALUES = {"play-pause", "next", "previous", "stop"}
-VOLUME_VALUES = {"up", "down", "mute"}
 
 
 def _btn(bid, label, icon, color, atype, value):
@@ -34,7 +38,8 @@ def _btn(bid, label, icon, color, atype, value):
 
 
 DEFAULT_CONFIG = {
-    "version": 1,
+    "version": migrations.CURRENT_VERSION,
+    "layout_rev": 1,
     "server": {"host": "0.0.0.0", "port": 8765},
     "media": {"preferred_player": "spotify"},
     # Allowlists: the phone can only trigger things listed here, by id.
@@ -112,9 +117,32 @@ def _check_entries(cfg, key):
         item.setdefault("name", item["id"])
 
 
-def load_config(path=CONFIG_FILE):
-    path = Path(path)
-    if not path.exists():
+def _upgrade(path, cfg, write):
+    """Bring an older config file up to date. The original is copied aside first and kept for good."""
+    version = cfg.get("version", 1)
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ConfigError(f'{path}: "version" must be a positive whole number')
+    if version > migrations.CURRENT_VERSION:
+        raise ConfigError(
+            f"{path} was written by a newer PhoneDeck (config version {version}; this one understands up to "
+            f"{migrations.CURRENT_VERSION}). Not starting, so nothing gets damaged.")
+    if version == migrations.CURRENT_VERSION:
+        return cfg
+    cfg, notes = migrations.migrate(cfg)
+    if write:
+        backup = path.with_name(f"{path.name}.v{version}-backup-{time.strftime('%Y%m%d-%H%M%S')}")
+        backup.write_bytes(path.read_bytes())
+        backup.chmod(0o600)
+        atomic_write_json(path, cfg)
+        log.info("Upgraded %s from version %s to %s (backup: %s): %s",
+                 path, version, migrations.CURRENT_VERSION, backup.name, "; ".join(notes))
+    return cfg
+
+
+def load_config(path=None, upgrade=True):
+    """Load and validate the config. upgrade=False never writes anything (used by `phonedeck doctor`)."""
+    path = Path(path) if path else CONFIG_FILE
+    if not path.exists() and upgrade:
         atomic_write_json(path, DEFAULT_CONFIG)
     try:
         cfg = json.loads(path.read_text(encoding="utf-8"))
@@ -122,6 +150,7 @@ def load_config(path=CONFIG_FILE):
         raise ConfigError(f"{path} is not valid JSON ({e}). Fix it or move it aside; it was left untouched.")
     if not isinstance(cfg, dict):
         raise ConfigError(f"{path} must contain a JSON object")
+    cfg = _upgrade(path, cfg, write=upgrade)
     for k, v in DEFAULT_CONFIG.items():
         cfg.setdefault(k, copy.deepcopy(v))
     for k, v in DEFAULT_CONFIG["server"].items():
@@ -136,25 +165,15 @@ def load_config(path=CONFIG_FILE):
     return cfg
 
 
-def save_config(cfg, path=CONFIG_FILE):
+def save_config(cfg, path=None):
+    path = Path(path) if path else CONFIG_FILE
     _backup(path)
     atomic_write_json(path, cfg)
 
 
 def check_action(action, cfg):
-    """Return a clean copy of an action, or raise ValueError if it is not on the allowlist."""
-    if not isinstance(action, dict):
-        raise ValueError("Invalid action")
-    t, v = action.get("type"), action.get("value")
-    ok = (
-        (t == "media" and v in MEDIA_VALUES)
-        or (t == "volume" and v in VOLUME_VALUES)
-        or (t == "app" and any(a["id"] == v for a in cfg["apps"]))
-        or (t == "command" and any(c["id"] == v for c in cfg["commands"]))
-    )
-    if not ok:
-        raise ValueError(f"Action is not allowed: {t}:{v}")
-    return {"type": t, "value": v}
+    """Return a clean copy of a deck-button action, or raise ValueError if it is not allowed."""
+    return REGISTRY.validate(action, cfg, for_button=True)
 
 
 def validate_layout(layout, cfg):
@@ -204,6 +223,7 @@ def validate_layout(layout, cfg):
 def public_view(cfg):
     """What the phone is allowed to see. Command lines (argv) are never sent."""
     return {
+        "rev": cfg["layout_rev"],
         "pages": cfg["pages"],
         "buttons": cfg["buttons"],
         "apps": [{"id": a["id"], "name": a["name"], "icon": a.get("icon", "🚀")} for a in cfg["apps"]],

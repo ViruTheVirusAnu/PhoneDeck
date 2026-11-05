@@ -1,7 +1,9 @@
-"""Small helper for the laptop side:  phonedeck pair | url | revoke-all"""
+"""Small helper for the laptop side:  phonedeck pair | url | devices | allow | deny | revoke | revoke-all | doctor"""
 import json
 import sys
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from . import config as cfgmod
@@ -15,13 +17,20 @@ def _port():
         return 8765
 
 
-def _post(path):
+def _call(method, path, body=None):
+    data = json.dumps(body if body is not None else {}).encode() if method == "POST" else None
     req = urllib.request.Request(
-        f"http://127.0.0.1:{_port()}{path}", data=b"{}", method="POST",
+        f"http://127.0.0.1:{_port()}{path}", data=data, method=method,
         headers={"X-PhoneDeck-CLI": "1", "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=4) as r:
             return json.load(r)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            raise SystemExit("No paired device has that id. Run:  phonedeck devices")
+        if e.code == 400:
+            raise SystemExit(json.load(e).get("detail", "PhoneDeck rejected that request"))
+        raise SystemExit(f"PhoneDeck refused the request (HTTP {e.code})")
     except (urllib.error.URLError, OSError):
         raise SystemExit("Could not reach PhoneDeck. Is it running?  systemctl --user status phonedeck")
 
@@ -29,16 +38,33 @@ def _post(path):
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "pair":
-        data = _post("/api/local/pairing-code")
+        data = _call("POST", "/api/local/pairing-code")
         print(f"\n  Pairing code:  {data['code']}\n")
         print(f"  On your phone open  http://{lan_ip()}:{_port()}  and enter the code.")
         print(f"  It works once and expires in {data['expires_in'] // 60} minutes.\n")
     elif cmd == "url":
         print(f"http://{lan_ip()}:{_port()}")
+    elif cmd == "devices":
+        devices = _call("GET", "/api/local/devices")["devices"]
+        if not devices:
+            print("No phones are paired. Run:  phonedeck pair")
+        for d in devices:
+            when = time.strftime("%Y-%m-%d %H:%M", time.localtime(d["created"])) if d.get("created") else "unknown"
+            print(f"{d['id']}  {d['name']}  (paired {when})  can: {', '.join(d.get('caps', ['deck']))}")
+    elif cmd in ("allow", "deny") and len(sys.argv) > 3:
+        _call("POST", "/api/local/devices/" + urllib.parse.quote(sys.argv[2], safe="") + "/caps",
+              {"cap": sys.argv[3], "enabled": cmd == "allow"})
+        print(f"Device {sys.argv[2]}: {sys.argv[3]} {'allowed' if cmd == 'allow' else 'denied'}.")
+    elif cmd == "doctor":
+        from . import doctor
+        sys.exit(doctor.main())
+    elif cmd == "revoke" and len(sys.argv) > 2:
+        _call("POST", "/api/local/revoke/" + urllib.parse.quote(sys.argv[2], safe=""))
+        print(f"Unpaired device {sys.argv[2]}.")
     elif cmd == "revoke-all":
-        print(f"Unpaired {_post('/api/local/revoke-all')['revoked']} device(s).")
+        print(f"Unpaired {_call('POST', '/api/local/revoke-all')['revoked']} device(s).")
     else:
-        print("Usage: phonedeck pair | url | revoke-all")
+        print("Usage: phonedeck pair | url | devices | allow <id> <cap> | deny <id> <cap> | revoke <id> | revoke-all | doctor")
         sys.exit(1 if cmd else 0)
 
 
