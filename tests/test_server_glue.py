@@ -193,6 +193,22 @@ class ServerGlueTests(GlueBase):
         self.assertTrue(all(self.srv.is_lan(h) for h in ("192.168.1.9", "10.0.0.2", "127.0.0.1", "::1", "::ffff:192.168.1.9")))
         self.assertFalse(any(self.srv.is_lan(h) for h in ("8.8.8.8", "2001:4860:4860::8888", "garbage", "")))
 
+    async def test_guard_security_headers(self):
+        class DummyRequest:
+            client = type("Client", (), {"host": "192.168.1.5"})()
+            url = type("URL", (), {"path": "/index.html"})()
+        class DummyResponse:
+            def __init__(self):
+                self.headers = {}
+        async def dummy_call_next(req):
+            return DummyResponse()
+
+        resp = await self.srv.guard(DummyRequest(), dummy_call_next)
+        self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+        self.assertEqual(resp.headers.get("X-Frame-Options"), "DENY")
+        self.assertEqual(resp.headers.get("Referrer-Policy"), "no-referrer")
+        self.assertIn("default-src 'self'", resp.headers.get("Content-Security-Policy", ""))
+
     async def test_layout_requires_a_token(self):
         with self.assertRaises(HTTPException) as cm:
             await self.srv.put_layout(FakeRequest({}))

@@ -29,9 +29,9 @@ class PairingError(Exception):
 
 class Auth:
     CODE_TTL = 300        # seconds a pairing code stays valid
-    MAX_BAD_PER_IP = 5    # wrong codes allowed per address per window
+    MAX_BAD_PER_IP = 5    # wrong codes allowed per address per window (locks out individual IP)
     WINDOW = 300
-    MAX_BAD_PER_CODE = 5  # after this many wrong guesses the code is thrown away
+    MAX_BAD_PER_CODE = 15 # total wrong guesses across network before code is thrown away (mitigates single-IP DoS)
 
     def __init__(self, path):
         self.path = Path(path)

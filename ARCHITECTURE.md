@@ -64,13 +64,17 @@ The service starts the FastAPI backend.
 
 ## 7. Security
 
-- One-time pairing codes.
-- Hashed authentication tokens.
-- LAN access restrictions.
-- Rate limiting.
-- Action allowlisting.
-- Private configuration file permissions.
-- No public exposure by default.
+PhoneDeck implements an access-control and execution-guard model detailed in `SECURITY.md`. Key pillars include:
+- One-time pairing codes with timing-safe comparison (`hmac.compare_digest`).
+- SHA-256 hashed authentication tokens stored with `0o600` permissions.
+- Network guard rejecting any client outside private LAN/loopback ranges.
+- Hardened HTTP security headers (`Content-Security-Policy`, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`).
+- Rate limiting and pairing DoS protection.
+- Action allowlisting (clients only send IDs, never arbitrary shell commands).
+- Strict separation of device capabilities (`deck`, `manage`, `input`).
+- Localhost-only administrative endpoints for CLI commands (`phonedeck pair`, `devices`, `revoke`).
+
+For a full breakdown of invariants and threat model, see [SECURITY.md](SECURITY.md).
 
 ## 8. Future Architecture
 

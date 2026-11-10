@@ -63,6 +63,12 @@ async def guard(request: Request, call_next):
         return JSONResponse({"error": "Local network only"}, status_code=403)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "img-src 'self' data: https:; connect-src 'self' ws: wss:; font-src 'self'"
+    )
     if not request.url.path.startswith("/api"):
         response.headers["Cache-Control"] = "no-cache"
     return response
