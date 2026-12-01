@@ -51,6 +51,9 @@ All notable changes to PhoneDeck will be documented here.
   an IzzyOnDroid listing.
 
 ### Fixed
+- The Android shell now applies the status bar, display cutout and navigation bar insets, so the toolbar and the
+  deck no longer sit under the system UI on Android 15 (edge-to-edge), and the keyboard no longer covers the
+  bottom of the screen.
 - The user service no longer sets `NoNewPrivileges=true`; that flag blocked the narrowly scoped fan helper from
   using its NOPASSWD sudoers rule. Re-run `install.sh` to update an existing unit.
 - Renaming or deleting a custom app or command now also rewrites or prunes matching multi-action steps. A deleted
