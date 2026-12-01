@@ -32,6 +32,8 @@ Requirements:
 
 - phonedeck/       Backend application
 - phonedeck/web/   Frontend files
+- android/         Android companion app (Kotlin WebView shell)
+- .github/         CI workflows for Python tests and Android releases
 - scripts/         Utility scripts
 - systemd/         User service
 - tests/           Automated tests
@@ -41,6 +43,11 @@ Requirements:
 From the project root:
 
     python -m unittest discover -s tests -v
+
+The Android scaffolding has its own guardrail tests (`tests/test_android_shell.py`). To build the actual APK you
+need JDK 17 and Android SDK 35; the committed Gradle wrapper pins Gradle 8.9 (`cd android && ./gradlew assembleDebug`).
+The full steps, signing keys and release flow are in `android/README.md`. CI
+(`.github/workflows/android.yml`) is the normal build gate.
 
 ## 5. Git Workflow
 

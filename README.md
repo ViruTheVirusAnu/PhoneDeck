@@ -1,32 +1,51 @@
-# PhoneDeck V1
+# PhoneDeck
 
 Your Android phone as a touchscreen control panel for a Linux PC (built for CachyOS, KDE Plasma, Wayland, PipeWire).
 
-V1 includes: phone pairing, a dark glass dashboard, media control for Spotify and any MPRIS player, master volume,
-an app launcher, and a custom button deck with several pages. Soundux, Discord, touchpad and shutdown controls are V2.
+The 2.7 Control Center adds live telemetry with graphs, a landscape focus deck, an Audio Control Center (master
+volume, output device, app mixer and scenes) and safe HP fan Auto/Max control on top of the multi-screen phone app,
+Apps/Commands manager, device capabilities, discovered apps, command templates, soundboard, macros, backups and
+clipboard bridge. Everything stays on your LAN.
 
 ## How it fits together
 
 ```
 Phone browser  <--- HTTP + WebSocket (LAN only) --->  FastAPI service on the laptop
- (dashboard)                                              |-- playerctl  -> MPRIS (Spotify, Firefox, VLC...)
-                                                          |-- wpctl      -> PipeWire volume (level/mute only)
-                                                          |-- systemd-run --user -> launches apps
-                                                          `-- ~/.config/phonedeck/config.json
+  (dashboard)                                              |-- playerctl   -> MPRIS (Spotify, Firefox, VLC…)
+  (deck)                                                   |-- wpctl       -> PipeWire volume + output device
+  (apps)                                                   |-- wl-copy/xclip -> clipboard bridge
+                                                           |-- pw-dump/wpctl -> app volume mixer + scenes
+  (party mode)                                             |-- pw-cat (output monitor) -> audio levels
+  (tools)                                                  |-- pw-cat/paplay/aplay -> soundboard
+  (settings)                                               |-- systemd-run --user -> allowlisted apps
+                                                           |-- phonedeck-fan (sudo) -> HP fan Auto/Max
+                                                           `-- ~/.config/phonedeck/{config,devices}.json
 ```
 
-The phone never sends commands. It sends button IDs and a few fixed actions; the laptop looks them up in its own allowlist.
+The phone never sends shell text. It sends button IDs and fixed action descriptors; the laptop validates every action
+against its own allowlists, capabilities and confirmation flags before running anything.
+
+## Five screens
+
+| Screen | What it does |
+|---|---|
+| Dashboard | Laptop status, now playing, **Audio** (master volume, output, mixer and scenes), telemetry, HP Cooling (Auto/Max), quick shortcuts and **Party mode**. |
+| Deck | Multi-page custom buttons (apps, commands, media, volume, multi-action sequences, sounds) with real icons, drag-to-reorder, live states and app-triggered pages. |
+| Apps | Discovered `.desktop` apps, custom apps, commands and command templates. Managers can add/edit/delete. |
+| Tools | Clipboard bridge (send/get text), per-app volume mixer with saved scenes, and the soundboard. |
+| Settings | Theme, fullscreen, paired devices, pairing codes, caps and connection details. |
 
 ## Install
 
 Run each command in a terminal in this folder. Fish is fine; the scripts run under bash on their own.
 
-| Command | What it does | Why we use it | Expected result |
-|---|---|---|---|
-| `bash scripts/preflight.sh` | Prints facts about your system. Changes nothing. | Confirms Wayland, PipeWire, playerctl and the port before installing. | A report. Missing tools are named. |
-| `sudo pacman -S --needed playerctl` | Installs the MPRIS control tool, skips it if already installed. | Music buttons and now-playing use it. | "there is nothing to do" or a short install. |
-| `bash install.sh` | Copies the app, builds a private Python venv, installs a user service, starts it. | One repeatable step. No root. Existing service/helper files are backed up first. | "PhoneDeck is running." |
-| `phonedeck pair` | Asks the running service for a one-time 6-digit code. | Authorises your phone. | A code and the address to open on the phone. |
+| Command | What it does | Expected result |
+|---|---|---|
+| `bash scripts/preflight.sh` | Reports Wayland, PipeWire, playerctl and the port. Changes nothing. | A report naming anything missing. |
+| `sudo pacman -S --needed playerctl wl-clipboard` | Installs MPRIS control and (optionally) Wayland clipboard tools. | Nothing to do, or a short install. |
+| `sudo pacman -S --needed kdotool` (optional) | Enables context pages to detect the focused app on KDE Wayland. Without it, page triggers stay manual. | `kdotool` on your PATH. |
+| `bash install.sh` | Stages the app, installs pinned dependencies in a private venv, installs the user service, starts it, and (on HP laptops) asks for sudo once to install the optional fan helper. Rolls back automatically on failure. | "PhoneDeck is running." |
+| `phonedeck pair` | Asks the running service for a one-time 6-digit code. | A code and the phone address. |
 
 If `phonedeck` is not found in Fish: `fish_add_path ~/.local/bin`
 
@@ -34,26 +53,98 @@ If `phonedeck` is not found in Fish: `fish_add_path ~/.local/bin`
 
 1. Phone and laptop on the same Wi-Fi.
 2. On the laptop run `phonedeck pair`.
-3. On the phone open the address it prints (for example `http://192.168.1.23:8765`) in Chrome.
-4. Enter the code. The phone stays paired until you unpair it.
+3. Open the printed address (for example `http://192.168.1.23:8765`) in Chrome on the phone, or install the
+   Android app below and enter the address there.
+4. Enter the code. The phone stays paired until you unpair it or the laptop revokes it.
 
-Tip: Chrome menu, then "Add to Home screen". Settings in the dashboard has a full-screen toggle.
+Tip: Chrome menu, then "Add to Home screen". Settings has a full-screen toggle.
+
+## Android app (beta)
+
+PhoneDeck also has an installable Android companion (Kotlin WebView shell, Android 8.0+). It saves laptop
+addresses, reconnects to the last one at launch, and keeps the pairing token in the Android Keystore. It is still
+LAN-only and uses the same laptop service, so every feature behaves exactly as it does in Chrome.
+
+- Download the APK from the repository's **Releases** page (Android releases use `android-v*` tags).
+- Add `https://github.com/ViruTheVirusAnu/PhoneDeck` to [Obtainium](https://github.com/ImranR98/Obtainium) for
+  automatic APK updates.
+- The app is MIT-licensed, so an IzzyOnDroid listing can be requested (see `android/README.md`).
+
+The app is currently a beta with manual address entry; QR pairing, LAN discovery and a reviewer demo mode are the
+next milestones. Build, signing and release steps live in [`android/README.md`](android/README.md). For the full
+public-release path see [`LAUNCH.md`](LAUNCH.md); the app's data policy is in [`PRIVACY.md`](PRIVACY.md).
+
+## Capabilities (least privilege)
+
+Paired phones start with `deck` only. From the laptop, grant more only where needed:
+
+```bash
+phonedeck devices                      # find the device id
+phonedeck allow <id> manage            # apps/commands CRUD, pairing codes, device admin, discovered apps
+phonedeck allow manage                 # same, when exactly one phone is paired
+phonedeck allow <id> input             # clipboard bridge (and future keyboard/touchpad input)
+phonedeck allow <id> thermal           # HP fan Auto/Max through the installed helper
+phonedeck deny <id> input              # take it back; changes take effect on the live socket
+```
+
+`manage`, `input` and `thermal` are off by default. Multi-action steps are checked against the same capabilities
+as standalone actions, so a sequence cannot be used to escalate. Granting a capability applies immediately to an
+already-connected phone; there is no need to re-pair.
 
 ## Customise
 
-* Deck: tap the pencil, then any button to edit it, or "Add button". Pages are the chips at the top.
-* Apps and commands the phone may use live in `~/.config/phonedeck/config.json` under `"apps"` and `"commands"`.
-  Add an entry like `{"id": "obs", "name": "OBS", "icon": "🎥", "argv": ["obs"]}`, then `systemctl --user restart phonedeck`.
-* Port: change `server.port` in that file and restart. Every save from the phone creates `config.json.bak-<time>` (last 5 kept).
-* Preferred player: `media.preferred_player` (default `spotify`; others are used when it is not running).
+* **Deck:** tap the pencil, then any button to edit it, or "Add button". Pages are the chips at the top. While
+  editing, long-press a button and drag it over another to reorder. Buttons use the app's real system icon when one
+  is available; the emoji is the fallback. An optional **Real icon** field accepts a theme icon name (for example
+  `firefox`) or an absolute image path.
+* **Multi-action buttons:** choose **Multi-action sequence** in the button editor, then add up to 10 steps. Each
+  step can play/pause or skip, change the volume, open an app, run a saved command or play a soundboard clip, and
+  can wait up to 5 seconds before it runs. Use the arrows to reorder steps and the × to remove one. The tile shows
+  how many steps it runs; validation and capabilities are checked for every step before the sequence starts, so a
+  multi-action button can never do more than its individual steps could.
+* **Context pages:** while editing, select a page and tap **Triggers…**. Enter app names, window classes or title
+  fragments (for example `code, konsole, firefox`). When that app becomes focused, the deck switches to the page.
+  Detection is best-effort and read-only. On KDE Wayland it uses the optional `kdotool` helper; KWin's
+  interactive `queryWindowInfo` D-Bus method is deliberately never called, because it turns the mouse pointer
+  into a targeting reticule. Hyprland, Sway and X11 tools are tried next. A chip dot marks a page with triggers;
+  manual page switching always still works.
+* **Apps and commands:** use the Apps screen (requires `manage`) or edit `~/.config/phonedeck/config.json` directly.
+  An entry looks like `{"id": "obs", "name": "OBS", "icon": "🎥", "icon_ref": "obs", "argv": ["obs"]}`.
+  `icon_ref` is optional; discovered apps get it automatically when added.
+* **Installed apps:** the Apps screen scans user, system, Flatpak, Snap and Nix `.desktop` directories (including
+  subdirectories), and shows each app's real system icon. Tap **Add** to add one to your custom apps in one step;
+  rename or customise it afterwards from the Custom tab. Use **Rescan** after installing something new. Entries the
+  desktop hides are available under **Show hidden apps**; entries whose executable is currently missing are marked
+  "not found" but can still be added and edited.
+* **Commands:** in the Apps screen, open the Commands tab, then "Add command" or pick a supported template. Templates
+  are only shown to phones with `manage`.
+* **Sounds:** put `.ogg`, `.wav`, `.mp3` or `.flac` files in `~/.local/share/sounds` on the laptop, then open Tools.
+* **Clipboard:** enable `input` as above; the Tools screen can copy text to the laptop clipboard and read it back.
+* **App volumes:** the Dashboard **Audio** card keeps master volume, output device, app volumes and saved scenes
+  together. Tap the output pill to switch between the sinks WirePlumber reports. Tap **Mixer** to see one slider
+  per app (PipeWire); each slider and mute button only touches that app's own playback stream, and **Mute all**
+  silences everything. **Save scene** stores the current mix so you can restore it later with one tap. The same
+  mixer and scenes remain available on the Tools screen.
+* **Party mode:** open it from the Dashboard. The phone becomes a full-screen light show that pulses with
+  whatever the laptop is playing (Bars or Glow). It listens to the laptop's own output monitor, never the
+  microphone, and stops when you close it.
+* **Port:** change `server.port` in `config.json` and restart. Each save keeps the last 5 backups.
+* **Preferred player:** `media.preferred_player` (default `spotify`; others are used when it is not running).
 
 ## Security model
 
-* Only private-network addresses are served. Anything else gets 403.
-* Pairing: one-time code, 5-minute expiry, rate limited, burned after 5 wrong guesses. Only a hash of each token is stored.
-* The phone can only trigger media/volume actions and entries that are in your allowlists. It cannot add shell commands.
-* Buttons can be marked "Ask before running"; the laptop refuses to run them without the confirmation flag. V2 shutdown uses this.
-* Traffic is plain HTTP on your home Wi-Fi. Do not port-forward this service. Use only on networks you trust.
+* Only private-network addresses are served; anything else gets 403. No reverse proxy is supported: forwarded headers
+  are ignored so a remote client cannot spoof a loopback address and reach the local admin API.
+* Pairing: one-time code, 5-minute expiry, rate limited per IP and globally, burned after repeated wrong guesses.
+  Only a SHA-256 hash of each token is stored, in a `0600` file.
+* The phone can only trigger fixed actions and entries in your allowlists. All command lines live on the laptop.
+  No `shell=True`, `os.system` or interpolated command strings anywhere in the backend.
+* "Ask before running" is enforced for every path into an action (button press, direct message or macro), not just
+  the deck button. Discovered apps and command templates require `manage`.
+* Audio output switching accepts only a sink id that `wpctl status` reports right now. Mixer and scene changes
+  address only live playback streams; neither path can name an arbitrary PipeWire node.
+* HTTP responses carry a strict CSP restricted to same-origin WebSockets, plus `nosniff`, `DENY` framing and
+  `no-referrer`. Do not port-forward this service; use only on networks you trust.
 
 ## Firewall (only if the phone cannot connect)
 
@@ -71,13 +162,32 @@ Check which one is active: `systemctl is-active ufw firewalld`
 | "Not paired" or pairing code rejected | Run `phonedeck pair` again; codes work once and expire in 5 minutes. |
 | Music buttons say no player | Start Spotify first. `playerctl -l` should list it. |
 | Volume does nothing | `wpctl get-volume @DEFAULT_AUDIO_SINK@` should print a number. |
-| App button fails | `which <program>`. Fix the name in config.json (for example `code` vs `code-oss`). |
-| App opens but not on screen | `systemctl --user show-environment \| grep WAYLAND`. It should list WAYLAND_DISPLAY. |
+| Audio card has no output devices | `wpctl status` must list a **Sinks** section. `wpctl set-default <id>` switches it; `wpctl` comes from `wireplumber`. |
+| App button fails | `which <program>`. Fix the name in `config.json` (for example `code` vs `code-oss`). |
+| App opens but not on screen | `systemctl --user show-environment \| grep WAYLAND`. It should list `WAYLAND_DISPLAY`. |
+| "Clipboard access is disabled" | Run `phonedeck allow <id> input` on the laptop. |
+| "Fan control is disabled for this phone" | Run `phonedeck allow <id> thermal` on the laptop. |
+| Fan card says the helper is not installed | Re-run `bash install.sh` and approve its one sudo prompt for the HP fan helper. |
+| Max says `sudo: The "no new privileges" flag is set` | The installed service unit is old. Re-run `bash install.sh` on the host (or remove `NoNewPrivileges=true` from the user unit) and restart the service. |
+| No 0–100% fan slider | HP's `hp-wmi` driver exposes Auto/Max only on this laptop; fan direction is not reversible in software. |
+| No sound clips in Tools | Add audio files to `~/.local/share/sounds` or `/usr/share/sounds`. |
+| Party mode says `pw-cat` is missing | Install PipeWire: `sudo pacman -S pipewire`. |
+| Party mode stays silent | Play something on the laptop and check that the default output is the one you hear (`wpctl status`). |
+| Actions say "needs confirmation" | Re-send with the confirmation sheet, or remove the button's confirm flag on the laptop. |
 
 ## Uninstall
 
-`bash uninstall.sh` removes the service and app. Your settings stay; add `--purge` to remove them too.
+`bash uninstall.sh` removes the service, app and (if present) the HP fan helper. Your settings stay; add `--purge` to remove them too.
 
-## Tests
+## Tests and development
 
-`python3 -m unittest discover -s tests -v` (no network needed).
+* `python3 -m unittest discover -s tests -v` — no network needed (301 tests).
+* `bash scripts/test_install.sh` — installer rollback self-test with fake `systemctl`.
+* Browser smoke test: `python3 tests/browser/smoke_ui.py` (needs `pip install -r requirements-dev.txt` and
+  `playwright install chromium`). The older `tests/browser/ui_suite.py` files target the pre-2.4 UI and are legacy.
+* See `TESTING.md`, `ARCHITECTURE.md`, `SECURITY.md` and `DEVELOPMENT.md` for details.
+
+## License
+
+PhoneDeck is released under the [MIT License](LICENSE). You may use, modify and redistribute it, including
+commercially, as long as the copyright notice and permission notice are kept.

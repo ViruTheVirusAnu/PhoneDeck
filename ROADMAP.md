@@ -9,40 +9,75 @@
 - [x] LAN pairing and authentication
 
 ## V1.1 — Reliability and Polish
-- [ ] Git development workflow
-- [ ] Documentation
-- [ ] WebSocket heartbeat and reconnection
-- [ ] Action acknowledgements
-- [ ] Server-side device revocation
-- [ ] Shared media polling
-- [ ] Atomic installer and safe upgrades
-- [ ] Configuration migrations
-- [ ] Dependency pinning
-- [ ] Dark and light themes
-- [ ] Accessibility improvements
-- [ ] Improved button editor
+- [x] Git development workflow
+- [x] Documentation
+- [x] WebSocket heartbeat and reconnection
+- [x] Action acknowledgements
+- [x] Server-side device revocation
+- [x] Shared media polling
+- [x] Atomic installer and safe upgrades
+- [x] Configuration migrations
+- [x] Dependency pinning
+- [x] Dark and light themes
+- [x] Accessibility improvements
+- [x] Improved button editor
 
 ## V2 — Advanced Controls
+- [x] Soundboard
+- [x] Custom macros
+- [x] Advanced shortcuts (command templates, discovered apps)
+- [x] System monitoring
+- [x] Clipboard bridge
 - [ ] Soundux integration
 - [ ] Discord integration
-- [ ] Remote touchpad
-- [ ] Custom macros
-- [ ] Advanced shortcuts
-- [ ] System monitoring
+- [ ] Remote touchpad (input capability groundwork is in place)
+- [x] Per-application volume mixer
+
+## V2.4 — Deck Feel
+- [x] Real application icons resolved from desktop icon themes
+- [x] Safe icon endpoint with emoji fallback
+- [x] Icon selection for custom apps and buttons
+- [x] Long-press drag-to-reorder deck buttons
+- [x] Live button states for media and volume
+- [x] Context-aware pages with best-effort active-window switching (`kdotool` on KDE Wayland; Hyprland, Sway,
+      X11 adapters) — validated on a live KDE Wayland session
+- [ ] Custom icon upload/cropping from the phone
+
+## V2.5 — Integrations
+- [ ] OBS WebSocket: scenes, record/stream, mic mute, source visibility
+- [ ] Discord mute/deafen
+- [ ] Keyboard shortcut and text-snippet actions
+- [x] Per-application volume mixer
+- [ ] Macro timeline editor
+
+## V2.6 — Party Mode
+- [x] Audio-reactive light show from the laptop's own output monitor (`pw-cat`, 8 bands, 20 Hz over the session socket)
+- [x] Bars and ambient Glow looks, with the now-playing title
+- [ ] Album-art background and beat-synced haptics
+
+## V2.7 — Control Center
+- [x] Advanced system monitor with live graphs
+- [x] Landscape focus deck (8-column full-screen key matrix)
+- [x] HP fan Auto/Max boost behind the off-by-default `thermal` capability
+- [x] Audio Control Center: master volume, output device, per-app mixer and scenes
+- [x] Multi-action buttons: up to 10 validated steps with per-step delays
+- [ ] Manual fan duty cycle or reversal (not exposed by `hp-wmi` on this laptop)
 
 ## V3 — Product Architecture
-- [ ] Modular backend
+- [x] Modular backend (thin server, registry/session split)
 - [ ] Versioned API
 - [ ] Plugin/action system
-- [ ] Automated integration tests
+- [x] Automated integration tests (Python unittest suite)
 - [ ] Platform adapter architecture
 
 ## V4 — Public Application
+- [x] Signed Android APK/AAB release pipeline (GitHub Actions, checksums on `android-v*` tags)
+- [x] Android companion app (beta WebView shell, saved laptops, Keystore tokens)
+- [ ] QR pairing and LAN discovery
+- [ ] Demo mode for store and first-run reviewers
+- [x] MIT license and privacy policy
+- [ ] Store metadata (screenshots, feature graphic, Data Safety form)
+- [ ] IzzyOnDroid / F-Droid listing
+- [ ] Google Play closed testing (optional)
 - [ ] Desktop application
-- [ ] Android companion application
-- [ ] First-run setup wizard
-- [ ] Automatic updates
-- [ ] Linux distribution packages
-- [ ] Windows support
-- [ ] macOS support
-- [ ] Public documentation and releases
+- [ ] Multi-laptop profiles (the Android app already saves several addresses)

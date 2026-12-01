@@ -4,6 +4,184 @@ All notable changes to PhoneDeck will be documented here.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-01
+
+### Added
+- **Advanced system monitor (2.7 Control Center, step 1).** The Dashboard now shows CPU load and thread count,
+  RAM, GPU utilization and VRAM, CPU/GPU temperature, fan RPM, disk usage, live network throughput, battery
+  state and uptime. NVIDIA GPUs are read through a cached `nvidia-smi` query; AMD GPUs, temperatures and fans
+  come from sysfs, so there is no new Python dependency.
+- Tap **Graphs** on the system card to open a live sheet with 60-sample sparklines for CPU, memory, GPU,
+  temperature, network and disk. History is kept in the phone's memory only and is never uploaded.
+- **Landscape focus deck (2.7 Control Center, step 2).** Tap **Focus** on the Deck to turn the phone into a
+  full-screen key matrix: the top bar, bottom nav and touch strip disappear, an 8-column grid fills a landscape
+  phone, and the page rail moves to the bottom. It requests fullscreen and tries to lock the orientation; if the
+  browser refuses, the layout still works and the phone can be rotated manually. **Exit** restores the app.
+- **Fan boost (2.7 Control Center, step 3).** A new **Cooling** card on the Dashboard shows both HP fan speeds
+  and switches the laptop between **Auto** and **Max**. The write goes through a narrow root helper that accepts
+  only those two fixed words; the new `thermal` permission is off by default and is granted from the laptop with
+  `phonedeck allow <id> thermal`. HP's `hp-wmi` driver exposes no writable duty-cycle file on this model, so there
+  is no 0–100% slider, and laptop fan direction cannot be reversed. Max is loud by design.
+- `install.sh` installs `/usr/local/libexec/phonedeck-fan` and a matching sudoers rule when it detects the HP fan
+  controller. This is the only sudo step; set `PHONEDECK_FAN_HELPER=0` to skip it.
+- `GET /api/system/stats` now includes `cpu_name`, `cores`, `load`, `temps`, `fans`, `fan_control`, `cpu_temp`,
+  `gpu_temp`, `gpu`, `net` and `disk_io`, in addition to the existing `cpu`, `ram`, `disk`, `battery` and `uptime`.
+- `POST /api/fans/mode` accepts only `auto` or `max` and requires the `thermal` capability.
+- **Audio Control Center (2.7 Control Center, step 4).** The Dashboard now has one **Audio** card for master
+  volume, output device, per-app mixer and saved scenes. Tap the output pill to switch between the sinks
+  WirePlumber reports; only a live id is accepted before `wpctl set-default` runs. **Mixer** opens the same
+  per-app volume and mute controls as Tools, plus scene apply/save/delete, without leaving the Dashboard.
+- `GET /api/outputs` lists live output devices and marks the default; `POST /api/outputs/default` switches to a
+  currently listed sink. Both require the regular `deck` capability, because they control audio rather than
+  administer the laptop.
+- **Multi-action buttons (2.7 Control Center, step 5).** The deck editor now has a **Multi-action sequence**
+  type: add up to 10 steps, choose media, volume, app, command or soundboard actions, set a delay before each
+  one, and reorder or remove steps. The tile shows its step count, and the sequence runs in order when tapped.
+  Steps are validated with the same allowlists and `button_ok` rules as ordinary buttons; nested macros are
+  refused, every step's capability is checked before the sequence starts, and an existing "Ask before running"
+  button still confirms before any step runs. Actions now run on a serialized per-session worker, so a long
+  sequence cannot block pings or make the laptop look offline; pending work is cancelled when the phone leaves.
+- **Android companion (beta).** A new `android/` Kotlin app wraps the existing UI in a locked-down WebView,
+  remembers recent laptop addresses, and keeps each pairing token in the Android Keystore (AES-GCM) instead of
+  plain WebView storage. It stays LAN-only and blocks navigation away from the paired laptop. CI builds a debug
+  APK and publishes a signed release APK/AAB plus SHA-256 checksums on `android-v*` tags; Obtainium and
+  IzzyOnDroid are the intended distribution paths. The Python suite now also checks the Android scaffolding for
+  drift.
+- **MIT license.** `LICENSE`, `pyproject.toml`, the README and the Android docs now name MIT, which also unblocks
+  an IzzyOnDroid listing.
+
+### Fixed
+- The user service no longer sets `NoNewPrivileges=true`; that flag blocked the narrowly scoped fan helper from
+  using its NOPASSWD sudoers rule. Re-run `install.sh` to update an existing unit.
+- Renaming or deleting a custom app or command now also rewrites or prunes matching multi-action steps. A deleted
+  target removes only that step; a sequence with no steps left is removed with its button, so no dangling
+  reference can remain in the deck.
+
+## [2.6.0]
+
+### Added
+- **Party mode:** a full-screen light show on the phone that reacts to the laptop's real audio output. The
+  laptop records the monitor of the default sink with `pw-cat`, turns it into 8 frequency bands with a
+  Goertzel filter bank, and streams them over the existing session socket at 20 Hz. The phone only draws a
+  canvas: no microphone permission, and no audio ever leaves the laptop.
+- Two looks: **Bars** (radial spectrum plus a pulsing orb) and **Glow** (ambient light). Both follow the beat
+  and show the now-playing title.
+- Capture is ref-counted across phones and stops 8 seconds after the last one leaves, so rotating the phone or
+  briefly losing the connection does not restart it. When capture is impossible the phone is told exactly why
+  (`pw-cat` missing, no output monitor found).
+
+### Changed
+- `phonedeck doctor` now reports whether `pw-cat` is available for Party mode.
+- **The Deck now feels like hardware.** A dense 4-column key matrix (5 on small tablets, 6 on wide screens),
+  square keys with inset depth and physical press feedback, a numbered page rail, a compact page header, and a
+  Stream Deck+ style touch strip for now-playing and master volume. The page editor is compact too, so more
+  keys fit on screen.
+
+### Fixed
+- The first connection no longer sits on "Connecting…" while icon themes are scanned. The theme search is
+  bounded to the current theme and the usual fallbacks, the public view is warmed at startup, and the `ready`
+  payload is built off the event loop so other requests stay responsive.
+
+## [2.5.1]
+
+### Added
+- Mixer scenes: save the current per-app mix under a name ("Gaming", "Movie night") and re-apply it with one
+  tap. Scenes are stored in `config.json` by app name, so they survive restarts and stream-id changes, and are
+  included in config backups. Saving, applying and deleting are separate permissions (`manage` to write,
+  `deck` to apply).
+- **Solo** on each mixer row: unmute that app and mute every other one.
+- **Mute all / Unmute all** for the whole mixer.
+- `GET /api/mixer` now reports which PipeWire tools are missing (`tools` and `reason`), and the Tools screen
+  shows that instead of a generic "unavailable" card.
+
+### Fixed
+- Mixer sliders no longer snap back: a change is applied optimistically and the value reported by the poll is
+  ignored for that app for a moment, instead of immediately re-reading and overwriting the slider.
+- The 3 s refresh can no longer move a slider while a finger is on it, and it no longer rebuilds the screen
+  under the user (which could also disturb the clipboard textarea or a scene name being typed).
+- The stream list is cached for under a second, so one change no longer runs `pw-dump` twice and rapid polls do
+  not spawn a process each time.
+- The mixer rows now lay out correctly on a phone: slider on its own line, Mute and Solo reachable.
+
+## [2.5.0]
+
+### Added
+- Per-app volume mixer on the Tools screen: one slider and mute button for every app currently playing audio
+  (PipeWire `pw-dump` supplies the list, `wpctl` applies changes). A stream id is validated against the live list
+  before anything is changed, so a phone can only address a stream that is playing; routing and other nodes are
+  never touched. The list is only read while the Tools screen is open.
+
+## [2.4.2]
+
+### Added
+- `phonedeck doctor` now reports whether a clipboard tool (`wl-copy`, `xclip` or `xsel`) is present, with the
+  package to install when it is missing.
+
+### Changed
+- The state hub only queries the focused window when at least one deck page has triggers, so installs that never
+  use context pages start no helper process while a phone is connected.
+
+## [2.4.1]
+
+### Fixed
+- **Desktop mouse pointer hijacked on KDE Wayland while a phone was connected.** The active-window poller
+  called `org.kde.KWin.queryWindowInfo`, which is not a query: KWin turns the pointer into a targeting
+  reticule and waits for a click before replying. Because the state hub polls every 1.5 s while a phone is
+  connected, the cursor stayed in selection mode and clicks were swallowed. KDE Wayland detection now uses
+  only the optional `kdotool` helper, and `activewindow.py` refuses interactive KWin methods outright.
+  `phonedeck doctor` now reports whether context-page detection has a usable source.
+
+## [2.4.0]
+
+### Added
+- Real application icons on the deck and in the Apps screen. Icons are resolved from the desktop's icon theme
+  (including Breeze, Papirus, hicolor, Flatpak, Snap and Nix exports), cached by content, and served through
+  opaque, LAN-only `/api/icons/<id>` URLs. Emoji remain as the fallback.
+- Discovered apps now carry their `.desktop` `Icon=` value; one-click **Add** persists it, and the app/button editors
+  accept a theme icon name or an absolute image path.
+- Drag-to-reorder in the deck editor: long-press a button, drag it over another, and release. The existing
+  move-earlier/move-later buttons remain for keyboard and screen-reader use.
+- Live deck states: the play/pause button shows when media is playing, mute shows when the output is muted, and
+  volume buttons display the current level. Buttons update from the shared state hub without a full reload.
+- Context-aware pages: give a page app/window triggers and it switches when the focused app changes. Adapters are
+  best-effort and read-only: `kdotool` on KDE Wayland, plus Hyprland, Sway and X11 tools. (2.4.1 removed the
+  KWin D-Bus path, which took over the mouse pointer.) Manual page chips keep working when no adapter is
+  available.
+
+### Fixed / hardened
+- Icon serving only returns files that were resolved from a known icon lookup or an explicit local path; the id is
+  content-derived and never accepts a caller-supplied path. SVG/PNG/WebP/JPEG/GIF are supported; XPM is skipped.
+- Deck tiles no longer start a native image drag on touch, which previously cancelled long-press reordering.
+
+## [2.3.0]
+
+### Added
+- Tools screen: two-way clipboard bridge with the desktop (needs the `input` capability) and a soundboard for
+  discovered audio clips.
+- System telemetry card on the dashboard, with a live/stale/offline indicator.
+- Apps/Commands manager with discovered apps, command templates, editing and manager-only controls.
+- One-click add for discovered apps, a rescan button, hidden-app toggle, and "not found" badges. Discovery now scans
+  nested, Flatpak, Snap and Nix application directories and exposes every `.desktop` entry instead of dropping
+  entries whose executable is not on the server's PATH.
+- Capability changes now propagate live: granting `manage` or `input` updates the open phone without reconnecting.
+- Macro actions and sound actions in the registry and deck editor, with per-step capability checks.
+- Config backups/restore endpoints and a durable, collision-free config writer.
+- Pinned `requirements.lock` and `requirements-dev.txt`; installer prefers the lock file.
+
+### Fixed / hardened
+- Discovered applications can be rescanned from the phone instead of requiring a server restart.
+- "Ask before running" is now enforced for direct messages and macros, not just deck button presses.
+- Discovered apps and command templates require `manage`; arbitrary filesystem paths are no longer valid sound ids.
+- Restore validates imported configs before writing them; malformed payloads return HTTP 400.
+- Uvicorn ignores forwarded headers, so a LAN client cannot spoof loopback to reach the local admin API.
+- CSP now allows only same-origin WebSockets and local/data images.
+- Paired device ids are 64-bit; device files are shape-checked and tightened to `0600` on load.
+- WebSocket connections have a connect timeout, safe JSON parsing, validated heartbeat values, per-phone and global
+  socket caps, and a full state reset on unpair; modals close on unpair/back navigation.
+- Sheets clean up their timers/listeners when replaced; bus handler errors are isolated.
+- Volume sliders keep drag state per card; album art URLs are scheme-restricted.
+- Installer rollback now also covers `enable --now` failures and restores the service unit and helper.
+
 ### Security & Hardening
 - Added comprehensive `SECURITY.md` detailing the threat model, execution invariants, and developer/AI guidelines.
 - Configured hardened HTTP security headers (`Content-Security-Policy`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`) in `server.py`.
