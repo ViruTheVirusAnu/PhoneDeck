@@ -1,0 +1,100 @@
+name: Android
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["android-v*"]
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phonedeck-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/android-v')
+    needs: debug
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: |
+            platforms;android-35
+            build-tools;35.0.0
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Require signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.PHONEDECK_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.PHONEDECK_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.PHONEDECK_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.PHONEDECK_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for name in KEYSTORE_B64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::Missing secret $name"; missing=1; fi
+          done
+          exit "$missing"
+      - name: Decode keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.PHONEDECK_KEYSTORE_BASE64 }}
+        run: printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/phonedeck.jks"
+      - name: Build signed release
+        working-directory: android
+        env:
+          PHONEDECK_KEYSTORE: ${{ runner.temp }}/phonedeck.jks
+          PHONEDECK_KEYSTORE_PASSWORD: ${{ secrets.PHONEDECK_KEYSTORE_PASSWORD }}
+          PHONEDECK_KEY_ALIAS: ${{ secrets.PHONEDECK_KEY_ALIAS }}
+          PHONEDECK_KEY_PASSWORD: ${{ secrets.PHONEDECK_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
+      - name: Verify and checksum
+        working-directory: android/app/build/outputs
+        run: |
+          test -n "$(find apk/release -name '*.apk' -print -quit)"
+          test -n "$(find bundle/release -name '*.aab' -print -quit)"
+          tag="${GITHUB_REF_NAME#android-v}"
+          version="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging apk/release/*.apk | sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p" | head -1)"
+          echo "tag=$tag apk=$version"
+          test "$version" = "$tag"
+          sha256sum apk/release/*.apk bundle/release/*.aab > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/bundle/release/*.aab
+            android/app/build/outputs/SHA256SUMS.txt
+          generate_release_notes: true
