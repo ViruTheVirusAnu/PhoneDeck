@@ -35,6 +35,22 @@ def _call(method, path, body=None):
         raise SystemExit("Could not reach PhoneDeck. Is it running?  systemctl --user status phonedeck")
 
 
+def _resolve_device(args):
+    """`allow <id> <cap>` or, with one paired phone, `allow <cap>`."""
+    if len(args) >= 2:
+        return args[0], args[1]
+    cap = args[0] if args else ""
+    devices = _call("GET", "/api/local/devices")["devices"]
+    if len(devices) == 1:
+        return devices[0]["id"], cap
+    if not devices:
+        raise SystemExit("No phones are paired. Run:  phonedeck pair")
+    print("More than one phone is paired. Specify the id:\n")
+    for d in devices:
+        print(f"  {d['id']}  {d['name']}  can: {', '.join(d.get('caps', ['deck']))}")
+    raise SystemExit(2)
+
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "pair":
@@ -51,10 +67,14 @@ def main():
         for d in devices:
             when = time.strftime("%Y-%m-%d %H:%M", time.localtime(d["created"])) if d.get("created") else "unknown"
             print(f"{d['id']}  {d['name']}  (paired {when})  can: {', '.join(d.get('caps', ['deck']))}")
-    elif cmd in ("allow", "deny") and len(sys.argv) > 3:
-        _call("POST", "/api/local/devices/" + urllib.parse.quote(sys.argv[2], safe="") + "/caps",
-              {"cap": sys.argv[3], "enabled": cmd == "allow"})
-        print(f"Device {sys.argv[2]}: {sys.argv[3]} {'allowed' if cmd == 'allow' else 'denied'}.")
+    elif cmd in ("allow", "deny"):
+        device_id, cap = _resolve_device(sys.argv[2:])
+        if cap not in ("manage", "input", "thermal"):
+            raise SystemExit("Capability must be 'manage', 'input' or 'thermal'. Usage:  phonedeck allow <id> <cap>")
+        _call("POST", "/api/local/devices/" + urllib.parse.quote(device_id, safe="") + "/caps",
+              {"cap": cap, "enabled": cmd == "allow"})
+        print(f"Device {device_id}: {cap} {'allowed' if cmd == 'allow' else 'denied'}. "
+              "Takes effect immediately on the live phone.")
     elif cmd == "doctor":
         from . import doctor
         sys.exit(doctor.main())
@@ -64,7 +84,8 @@ def main():
     elif cmd == "revoke-all":
         print(f"Unpaired {_call('POST', '/api/local/revoke-all')['revoked']} device(s).")
     else:
-        print("Usage: phonedeck pair | url | devices | allow <id> <cap> | deny <id> <cap> | revoke <id> | revoke-all | doctor")
+        print("Usage: phonedeck pair | url | devices | allow <id> <cap> | allow <cap> (one phone) | "
+              "deny <id> <cap> | revoke <id> | revoke-all | doctor")
         sys.exit(1 if cmd else 0)
 
 

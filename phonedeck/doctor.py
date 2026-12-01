@@ -1,5 +1,6 @@
 """`phonedeck doctor`: read-only health check. Never changes anything on your system."""
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -49,6 +50,19 @@ def check_tools():
         results.append((FAIL, "playerctl not found. Install it:  sudo pacman -S playerctl"))
     if not shutil.which("systemd-run"):
         results.append((WARN, "systemd-run not found: apps will launch without their own service scope"))
+    if shutil.which("wl-copy") or shutil.which("xclip") or shutil.which("xsel"):
+        results.append((OK, "clipboard tool found: the clipboard bridge is available"))
+    else:
+        results.append((FAIL, "no clipboard tool found (package: wl-clipboard). "
+                              "Clipboard buttons will not work. Install it:  sudo pacman -S --needed wl-clipboard"))
+    if shutil.which("pw-dump"):
+        results.append((OK, "pw-dump found: the app volume mixer is available"))
+    else:
+        results.append((WARN, "pw-dump not found (package: pipewire): the app volume mixer will be unavailable"))
+    if shutil.which("pw-cat"):
+        results.append((OK, "pw-cat found: Party mode can listen to the output"))
+    else:
+        results.append((WARN, "pw-cat not found (package: pipewire): Party mode will be unavailable"))
     return results
 
 
@@ -81,6 +95,29 @@ def check_service(port):
     return results
 
 
+def check_active_window():
+    """Context pages need a non-interactive active-window source.
+
+    KWin's D-Bus ``queryWindowInfo`` is deliberately never used: despite the name
+    it starts an interactive window selection and takes over the pointer.
+    """
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
+    session = os.environ.get("XDG_SESSION_TYPE", "").lower()
+    if "kde" in desktop or "plasma" in desktop:
+        if session == "wayland":
+            if shutil.which("kdotool"):
+                return OK, "KDE Wayland: kdotool found, context pages can auto-switch"
+            return (WARN, "KDE Wayland without kdotool: context pages will not auto-switch. "
+                          "Install kdotool to enable them (KWin's queryWindowInfo is not used "
+                          "because it takes over the mouse pointer)")
+        return OK, "KDE X11: context pages use xprop/xdotool when installed"
+    if shutil.which("hyprctl"):
+        return OK, "Hyprland detected: context pages can auto-switch"
+    if shutil.which("swaymsg"):
+        return OK, "Sway detected: context pages can auto-switch"
+    return OK, "context pages use the generic X11 adapter when DISPLAY is available"
+
+
 def check_firewall(port):
     for name in ("ufw", "firewalld"):
         if shutil.which("systemctl") and _run(["systemctl", "is-active", name])[1] == "active":
@@ -93,7 +130,8 @@ def run_checks():
         port = int(cfgmod.load_config(upgrade=False)["server"]["port"])
     except Exception:
         port = 8765
-    results = [check_python(), *check_tools(), check_config(), *check_service(port), check_firewall(port)]
+    results = [check_python(), *check_tools(), check_config(), *check_service(port),
+               check_active_window(), check_firewall(port)]
     return results
 
 

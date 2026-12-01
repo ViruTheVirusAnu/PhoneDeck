@@ -15,10 +15,13 @@ import json
 import logging
 import os
 import re
+import shlex
+import tempfile
+import threading
 import time
 from pathlib import Path
 
-from . import migrations
+from . import icons, migrations, mixpresets
 from .registry import MEDIA_VALUES, REGISTRY, VOLUME_VALUES  # noqa: F401  (re-exported for older imports)
 
 log = logging.getLogger("phonedeck.config")
@@ -30,6 +33,49 @@ BACKUPS_KEPT = 5
 
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,40}$")
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+ICON_REF_MAX = 512
+
+
+def _clean_icon_ref(value):
+    """Validate an optional icon theme name or absolute image path."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ValueError("Icon reference must be a string")
+    value = value.strip()
+    if not value:
+        return None
+    if len(value) > ICON_REF_MAX:
+        raise ValueError(f"Icon reference can be up to {ICON_REF_MAX} characters")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ValueError("Icon reference cannot contain control characters")
+    return value
+
+
+def _clean_page_match(value):
+    """Validate optional per-page active-window triggers."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        value = value.split(",")
+    if not isinstance(value, list):
+        raise ValueError("Page triggers must be a list of app names")
+    if len(value) > 8:
+        raise ValueError("A page can have up to 8 app triggers")
+    cleaned = []
+    for item in value:
+        if not isinstance(item, str):
+            raise ValueError("Page triggers must be strings")
+        item = item.strip()
+        if not item:
+            continue
+        if len(item) > 64:
+            raise ValueError("Each page trigger can be up to 64 characters")
+        if any(ord(ch) < 32 or ord(ch) == 127 for ch in item):
+            raise ValueError("Page triggers cannot contain control characters")
+        if item.casefold() not in {x.casefold() for x in cleaned}:
+            cleaned.append(item)
+    return cleaned
 
 
 def _btn(bid, label, icon, color, atype, value):
@@ -45,13 +91,13 @@ DEFAULT_CONFIG = {
     # Allowlists: the phone can only trigger things listed here, by id.
     # Edit these on the PC. The phone can never add to them.
     "apps": [
-        {"id": "firefox", "name": "Firefox", "icon": "🦊", "argv": ["firefox"]},
-        {"id": "vscode", "name": "VS Code", "icon": "💻", "argv": ["code"]},
-        {"id": "terminal", "name": "Terminal", "icon": "⌨️", "argv": ["konsole"]},
-        {"id": "files", "name": "Files", "icon": "📁", "argv": ["dolphin"]},
-        {"id": "steam", "name": "Steam", "icon": "🎮", "argv": ["steam"]},
-        {"id": "discord", "name": "Discord", "icon": "💬", "argv": ["discord"]},
-        {"id": "spotify", "name": "Spotify", "icon": "🎧", "argv": ["spotify"]},
+        {"id": "firefox", "name": "Firefox", "icon": "🦊", "icon_ref": "firefox", "argv": ["firefox"]},
+        {"id": "vscode", "name": "VS Code", "icon": "💻", "icon_ref": "vscode", "argv": ["code"]},
+        {"id": "terminal", "name": "Terminal", "icon": "⌨️", "icon_ref": "utilities-terminal", "argv": ["konsole"]},
+        {"id": "files", "name": "Files", "icon": "📁", "icon_ref": "system-file-manager", "argv": ["dolphin"]},
+        {"id": "steam", "name": "Steam", "icon": "🎮", "icon_ref": "steam", "argv": ["steam"]},
+        {"id": "discord", "name": "Discord", "icon": "💬", "icon_ref": "discord", "argv": ["discord"]},
+        {"id": "spotify", "name": "Spotify", "icon": "🎧", "icon_ref": "spotify", "argv": ["spotify"]},
     ],
     "commands": [
         {"id": "lock", "name": "Lock screen", "argv": ["loginctl", "lock-session"]},
@@ -59,6 +105,7 @@ DEFAULT_CONFIG = {
          "argv": ["notify-send", "PhoneDeck", "Hello from your phone"]},
     ],
     "pages": [{"id": "main", "name": "Main"}],
+    "mix_presets": [],
     "buttons": [
         _btn("b_playpause", "Play / Pause", "⏯️", "#4de2ff", "media", "play-pause"),
         _btn("b_prev", "Previous", "⏮️", "#8a6bff", "media", "previous"),
@@ -81,21 +128,33 @@ class ConfigError(Exception):
 
 
 def atomic_write_json(path, data):
+    """Durable, collision-free write: fsync the temp file, rename, then fsync the directory."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    tmp = path.with_name(path.name + ".tmp")
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, ensure_ascii=False)
-        f.write("\n")
-    os.replace(tmp, path)
+    fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2, ensure_ascii=False)
+            f.write("\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp_name, path)
+        dir_fd = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(dir_fd)
+        finally:
+            os.close(dir_fd)
+    finally:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
 
 
 def _backup(path):
     path = Path(path)
     if not path.exists():
         return
-    stamp = time.strftime("%Y%m%d-%H%M%S")
+    stamp = time.strftime("%Y%m%d-%H%M%S-%f")
     dest = path.with_name(f"{path.name}.bak-{stamp}")
     dest.write_bytes(path.read_bytes())
     dest.chmod(0o600)
@@ -106,7 +165,8 @@ def _backup(path):
 def _check_entries(cfg, key):
     seen = set()
     for item in cfg[key]:
-        if not isinstance(item, dict) or not ID_RE.match(str(item.get("id", ""))):
+        entry_id = item.get("id") if isinstance(item, dict) else None
+        if not isinstance(entry_id, str) or not ID_RE.match(entry_id):
             raise ConfigError(f'"{key}": every entry needs an id using letters, digits, - or _')
         if item["id"] in seen:
             raise ConfigError(f'"{key}": duplicate id "{item["id"]}"')
@@ -130,12 +190,43 @@ def _upgrade(path, cfg, write):
         return cfg
     cfg, notes = migrations.migrate(cfg)
     if write:
-        backup = path.with_name(f"{path.name}.v{version}-backup-{time.strftime('%Y%m%d-%H%M%S')}")
+        backup = path.with_name(f"{path.name}.v{version}-backup-{time.strftime('%Y%m%d-%H%M%S-%f')}")
         backup.write_bytes(path.read_bytes())
         backup.chmod(0o600)
         atomic_write_json(path, cfg)
         log.info("Upgraded %s from version %s to %s (backup: %s): %s",
                  path, version, migrations.CURRENT_VERSION, backup.name, "; ".join(notes))
+    return cfg
+
+
+def validate_config(cfg):
+    """Validate and normalise an in-memory config without touching disk. Raises ConfigError.
+
+    Shared by startup and by /api/restore so an imported backup can never put an invalid
+    config into the running server.
+    """
+    if not isinstance(cfg, dict):
+        raise ConfigError("Config must be a JSON object")
+    version = cfg.get("version", 1)
+    if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+        raise ConfigError('"version" must be a positive whole number')
+    if version > migrations.CURRENT_VERSION:
+        raise ConfigError(f"Config was written by a newer PhoneDeck (version {version})")
+    for k, v in DEFAULT_CONFIG.items():
+        cfg.setdefault(k, copy.deepcopy(v))
+    for section in ("server", "media"):
+        if not isinstance(cfg.get(section), dict):
+            raise ConfigError(f'"{section}" must be a JSON object')
+    for k, v in DEFAULT_CONFIG["server"].items():
+        cfg["server"].setdefault(k, v)
+    cfg["media"].setdefault("preferred_player", "")
+    _check_entries(cfg, "apps")
+    _check_entries(cfg, "commands")
+    cfg["mix_presets"] = mixpresets.sanitize(cfg.get("mix_presets"))
+    try:
+        validate_layout({"pages": cfg["pages"], "buttons": cfg["buttons"]}, cfg)
+    except (ValueError, KeyError, TypeError) as e:
+        raise ConfigError(str(e))
     return cfg
 
 
@@ -151,18 +242,10 @@ def load_config(path=None, upgrade=True):
     if not isinstance(cfg, dict):
         raise ConfigError(f"{path} must contain a JSON object")
     cfg = _upgrade(path, cfg, write=upgrade)
-    for k, v in DEFAULT_CONFIG.items():
-        cfg.setdefault(k, copy.deepcopy(v))
-    for k, v in DEFAULT_CONFIG["server"].items():
-        cfg["server"].setdefault(k, v)
-    cfg["media"].setdefault("preferred_player", "")
-    _check_entries(cfg, "apps")
-    _check_entries(cfg, "commands")
     try:
-        validate_layout({"pages": cfg["pages"], "buttons": cfg["buttons"]}, cfg)
-    except ValueError as e:
+        return validate_config(cfg)
+    except ConfigError as e:
         raise ConfigError(f"{path}: {e}")
-    return cfg
 
 
 def save_config(cfg, path=None):
@@ -190,18 +273,22 @@ def validate_layout(layout, cfg):
     for p in pages_in:
         p = p if isinstance(p, dict) else {}
         pid, name = p.get("id", ""), p.get("name", "")
-        if not ID_RE.match(str(pid)) or pid in page_ids:
+        if not isinstance(pid, str) or not ID_RE.match(pid) or pid in page_ids:
             raise ValueError("Invalid or duplicate page id")
         if not isinstance(name, str) or not (1 <= len(name.strip()) <= 24):
             raise ValueError("Page names must be 1 to 24 characters")
+        match = _clean_page_match(p.get("match"))
         page_ids.add(pid)
-        pages.append({"id": pid, "name": name.strip()})
+        clean_page = {"id": pid, "name": name.strip()}
+        if match:
+            clean_page["match"] = match
+        pages.append(clean_page)
 
     buttons, button_ids = [], set()
     for b in buttons_in:
         b = b if isinstance(b, dict) else {}
         bid = b.get("id", "")
-        if not ID_RE.match(str(bid)) or bid in button_ids:
+        if not isinstance(bid, str) or not ID_RE.match(bid) or bid in button_ids:
             raise ValueError("Invalid or duplicate button id")
         if b.get("page") not in page_ids:
             raise ValueError("Button points to a page that does not exist")
@@ -212,20 +299,262 @@ def validate_layout(layout, cfg):
             raise ValueError("Each button needs an icon (an emoji works well)")
         if not HEX_RE.match(str(color)):
             raise ValueError("Button color must look like #4de2ff")
+        icon_ref = _clean_icon_ref(b.get("icon_ref"))
         button_ids.add(bid)
-        buttons.append({
+        clean_button = {
             "id": bid, "page": b["page"], "label": label.strip(), "icon": icon, "color": color,
             "action": check_action(b.get("action"), cfg), "confirm": bool(b.get("confirm", False)),
-        })
+        }
+        if icon_ref:
+            clean_button["icon_ref"] = icon_ref
+        buttons.append(clean_button)
     return {"pages": pages, "buttons": buttons}
+
+
+_VIEW_LOCK = threading.Lock()
 
 
 def public_view(cfg):
     """What the phone is allowed to see. Command lines (argv) are never sent."""
+    # Icon resolution is CPU-heavy on the first call. Serialize it so a startup
+    # warm-up and the first phone cannot scan the same themes twice.
+    with _VIEW_LOCK:
+        return _public_view(cfg)
+
+
+def _public_view(cfg):
+    apps = []
+    for a in cfg["apps"]:
+        view = {"id": a["id"], "name": a["name"], "icon": a.get("icon", "🚀")}
+        if a.get("icon_ref"):
+            view["icon_ref"] = a["icon_ref"]
+        url = icons.icon_url_for_app(a)
+        if url:
+            view["icon_url"] = url
+        apps.append(view)
+
+    apps_by_id = {a["id"]: a for a in cfg["apps"]}
+    buttons = []
+    for b in cfg["buttons"]:
+        view = dict(b)
+        url = icons.button_icon_url(view, apps_by_id)
+        if url:
+            view["icon_url"] = url
+        buttons.append(view)
+
     return {
         "rev": cfg["layout_rev"],
         "pages": cfg["pages"],
-        "buttons": cfg["buttons"],
-        "apps": [{"id": a["id"], "name": a["name"], "icon": a.get("icon", "🚀")} for a in cfg["apps"]],
+        "buttons": buttons,
+        "apps": apps,
         "commands": [{"id": c["id"], "name": c["name"]} for c in cfg["commands"]],
     }
+
+
+def _parse_argv(argv):
+    if isinstance(argv, str):
+        try:
+            argv = shlex.split(argv)
+        except ValueError as e:
+            raise ValueError(f"Invalid command string: {e}")
+    if not isinstance(argv, list) or not argv:
+        raise ValueError("argv must be a non-empty list of strings")
+    clean = []
+    for a in argv:
+        if not isinstance(a, str):
+            raise ValueError("All argv arguments must be strings")
+        clean.append(a)
+    if not clean[0].strip():
+        raise ValueError("Executable (first argument) cannot be empty")
+    return clean
+
+
+def validate_app(entry, existing_apps=None, current_id=None):
+    if not isinstance(entry, dict):
+        raise ValueError("Application entry must be a dictionary")
+    raw_id = entry.get("id")
+    if not raw_id or not isinstance(raw_id, str) or not ID_RE.match(raw_id):
+        raise ValueError('App ID must be 1 to 40 characters using letters, digits, - or _')
+
+    app_id = raw_id
+    if existing_apps is not None:
+        for a in existing_apps:
+            if isinstance(a, dict) and a.get("id") == app_id and app_id != current_id:
+                raise ValueError(f'Application with ID "{app_id}" already exists')
+
+    name = entry.get("name")
+    if name is None or (isinstance(name, str) and not name.strip()):
+        name = app_id
+    elif not isinstance(name, str) or len(name.strip()) > 40:
+        raise ValueError("App name must be 1 to 40 characters")
+    name = " ".join("".join(ch for ch in str(name) if ch.isprintable()).split())
+    if not name:
+        name = app_id
+
+    icon = entry.get("icon")
+    if icon is None or (isinstance(icon, str) and not icon.strip()):
+        icon = "🚀"
+    elif not isinstance(icon, str) or not (1 <= len(icon.strip()) <= 16):
+        raise ValueError("App icon must be 1 to 16 characters")
+    else:
+        icon = icon.strip()
+
+    icon_ref = _clean_icon_ref(entry.get("icon_ref"))
+    argv = _parse_argv(entry.get("argv"))
+
+    clean = {
+        "id": app_id,
+        "name": name,
+        "icon": icon,
+        "argv": argv,
+    }
+    if icon_ref:
+        clean["icon_ref"] = icon_ref
+    return clean
+
+
+def validate_command(entry, existing_commands=None, current_id=None):
+    if not isinstance(entry, dict):
+        raise ValueError("Command entry must be a dictionary")
+    raw_id = entry.get("id")
+    if not raw_id or not isinstance(raw_id, str) or not ID_RE.match(raw_id):
+        raise ValueError('Command ID must be 1 to 40 characters using letters, digits, - or _')
+
+    cmd_id = raw_id
+    if existing_commands is not None:
+        for c in existing_commands:
+            if isinstance(c, dict) and c.get("id") == cmd_id and cmd_id != current_id:
+                raise ValueError(f'Command with ID "{cmd_id}" already exists')
+
+    name = entry.get("name")
+    if name is None or (isinstance(name, str) and not name.strip()):
+        name = cmd_id
+    elif not isinstance(name, str) or len(name.strip()) > 40:
+        raise ValueError("Command name must be 1 to 40 characters")
+    name = " ".join("".join(ch for ch in str(name) if ch.isprintable()).split())
+    if not name:
+        name = cmd_id
+
+    argv = _parse_argv(entry.get("argv"))
+
+    return {
+        "id": cmd_id,
+        "name": name,
+        "argv": argv,
+    }
+
+
+def add_app(cfg, app_entry):
+    existing = cfg.get("apps", [])
+    clean = validate_app(app_entry, existing_apps=existing)
+    new_apps = list(existing) + [clean]
+    new_cfg = {**cfg, "apps": new_apps, "layout_rev": cfg.get("layout_rev", 1) + 1}
+    return new_cfg, clean
+
+
+def _action_targets(action, kind, target_id):
+    """Does this action, or any step inside its macro, point at the given app/command id?"""
+    if not isinstance(action, dict):
+        return False
+    if action.get("type") == kind and action.get("value") == target_id:
+        return True
+    if action.get("type") == "macro":
+        return any(_action_targets(step.get("action") if isinstance(step, dict) else None, kind, target_id)
+                   for step in action.get("steps", []))
+    return False
+
+
+def _rename_action_ref(action, kind, old_id, new_id):
+    if not isinstance(action, dict):
+        return
+    if action.get("type") == kind and action.get("value") == old_id:
+        action["value"] = new_id
+    if action.get("type") == "macro":
+        for step in action.get("steps", []):
+            if isinstance(step, dict):
+                _rename_action_ref(step.get("action"), kind, old_id, new_id)
+
+
+def _drop_action_ref(action, kind, target_id):
+    """Remove macro steps that use a deleted entry. Return False when the whole button must go."""
+    if not isinstance(action, dict):
+        return True
+    if action.get("type") == "macro":
+        kept = [step for step in action.get("steps", [])
+                if isinstance(step, dict)
+                and not _action_targets(step.get("action"), kind, target_id)]
+        action["steps"] = kept
+        return bool(kept)
+    return not (action.get("type") == kind and action.get("value") == target_id)
+
+
+def update_app(cfg, old_id, app_entry):
+    apps = list(cfg.get("apps", []))
+    idx = next((i for i, a in enumerate(apps) if a.get("id") == old_id), None)
+    if idx is None:
+        raise KeyError(f"No application has id '{old_id}'")
+    clean = validate_app(app_entry, existing_apps=apps, current_id=old_id)
+    new_id = clean["id"]
+    apps[idx] = clean
+
+    buttons = copy.deepcopy(cfg.get("buttons", []))
+    if new_id != old_id:
+        for b in buttons:
+            _rename_action_ref(b.get("action"), "app", old_id, new_id)
+
+    new_cfg = {**cfg, "apps": apps, "buttons": buttons, "layout_rev": cfg.get("layout_rev", 1) + 1}
+    return new_cfg, clean
+
+
+def delete_app(cfg, app_id):
+    apps = list(cfg.get("apps", []))
+    idx = next((i for i, a in enumerate(apps) if a.get("id") == app_id), None)
+    if idx is None:
+        raise KeyError(f"No application has id '{app_id}'")
+    deleted = apps.pop(idx)
+
+    buttons = copy.deepcopy(cfg.get("buttons", []))
+    buttons = [b for b in buttons if _drop_action_ref(b.get("action"), "app", app_id)]
+
+    new_cfg = {**cfg, "apps": apps, "buttons": buttons, "layout_rev": cfg.get("layout_rev", 1) + 1}
+    return new_cfg, deleted
+
+
+def add_command(cfg, cmd_entry):
+    existing = cfg.get("commands", [])
+    clean = validate_command(cmd_entry, existing_commands=existing)
+    new_cmds = list(existing) + [clean]
+    new_cfg = {**cfg, "commands": new_cmds, "layout_rev": cfg.get("layout_rev", 1) + 1}
+    return new_cfg, clean
+
+
+def update_command(cfg, old_id, cmd_entry):
+    commands = list(cfg.get("commands", []))
+    idx = next((i for i, c in enumerate(commands) if c.get("id") == old_id), None)
+    if idx is None:
+        raise KeyError(f"No command has id '{old_id}'")
+    clean = validate_command(cmd_entry, existing_commands=commands, current_id=old_id)
+    new_id = clean["id"]
+    commands[idx] = clean
+
+    buttons = copy.deepcopy(cfg.get("buttons", []))
+    if new_id != old_id:
+        for b in buttons:
+            _rename_action_ref(b.get("action"), "command", old_id, new_id)
+
+    new_cfg = {**cfg, "commands": commands, "buttons": buttons, "layout_rev": cfg.get("layout_rev", 1) + 1}
+    return new_cfg, clean
+
+
+def delete_command(cfg, cmd_id):
+    commands = list(cfg.get("commands", []))
+    idx = next((i for i, c in enumerate(commands) if c.get("id") == cmd_id), None)
+    if idx is None:
+        raise KeyError(f"No command has id '{cmd_id}'")
+    deleted = commands.pop(idx)
+
+    buttons = copy.deepcopy(cfg.get("buttons", []))
+    buttons = [b for b in buttons if _drop_action_ref(b.get("action"), "command", cmd_id)]
+
+    new_cfg = {**cfg, "commands": commands, "buttons": buttons, "layout_rev": cfg.get("layout_rev", 1) + 1}
+    return new_cfg, deleted

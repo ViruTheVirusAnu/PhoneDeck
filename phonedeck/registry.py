@@ -74,13 +74,29 @@ def _value_in(type_name, allowed):
     return validate
 
 
-def _id_in_config(type_name, key):
-    def validate(action, cfg):
-        value = action.get("value")
-        if not isinstance(value, str) or not any(entry["id"] == value for entry in cfg[key]):
-            raise _not_allowed(action)
-        return {"type": type_name, "value": action["value"]}
-    return validate
+def _app_validator(action, cfg):
+    value = action.get("value")
+    if not isinstance(value, str):
+        raise _not_allowed(action)
+    if any(entry["id"] == value for entry in cfg.get("apps", [])):
+        return {"type": "app", "value": value}
+    from . import discovery
+    if discovery.get_discovered_app(value) is not None:
+        return {"type": "app", "value": value}
+    raise _not_allowed(action)
+
+
+def _command_validator(action, cfg):
+    value = action.get("value")
+    if not isinstance(value, str):
+        raise _not_allowed(action)
+    if any(entry["id"] == value for entry in cfg.get("commands", [])):
+        return {"type": "command", "value": value}
+    from . import discovery
+    templates = discovery.get_command_templates()
+    if any(t["id"] == value for t in templates):
+        return {"type": "command", "value": value}
+    raise _not_allowed(action)
 
 
 def _volume_set(action, cfg):
@@ -91,9 +107,41 @@ def _volume_set(action, cfg):
     return {"type": "volume_set", "level": int(level)}
 
 
+def _sound_validator(action, cfg):
+    value = action.get("value")
+    if not isinstance(value, str) or not value.strip():
+        raise _not_allowed(action)
+    return {"type": "sound", "value": value.strip()}
+
+
+def _macro_validator(action, cfg):
+    raw_steps = action.get("steps")
+    if not isinstance(raw_steps, list) or not raw_steps or len(raw_steps) > 10:
+        raise ValueError("Macro must contain between 1 and 10 steps")
+    clean_steps = []
+    for step in raw_steps:
+        if not isinstance(step, dict):
+            raise ValueError("Each macro step must be a dictionary")
+        step_action = step.get("action") if "action" in step else step
+        if not isinstance(step_action, dict):
+            raise ValueError("Each macro step must be an action")
+        if step_action.get("type") == "macro":
+            raise ValueError("Nested macros are not allowed")
+        # A macro can be saved on a button, so its steps must obey the same button rules.
+        clean_action = REGISTRY.validate(step_action, cfg, for_button=True)
+        try:
+            delay = max(0, min(5000, int(step.get("delay", 0))))
+        except (TypeError, ValueError):
+            delay = 0
+        clean_steps.append({"action": clean_action, "delay": delay})
+    return {"type": "macro", "steps": clean_steps}
+
+
 REGISTRY = ActionRegistry()
 REGISTRY.register(ActionType("media", _value_in("media", MEDIA_VALUES)))
 REGISTRY.register(ActionType("volume", _value_in("volume", VOLUME_VALUES)))
 REGISTRY.register(ActionType("volume_set", _volume_set, button_ok=False))  # slider only
-REGISTRY.register(ActionType("app", _id_in_config("app", "apps")))
-REGISTRY.register(ActionType("command", _id_in_config("command", "commands")))
+REGISTRY.register(ActionType("app", _app_validator))
+REGISTRY.register(ActionType("command", _command_validator))
+REGISTRY.register(ActionType("sound", _sound_validator))
+REGISTRY.register(ActionType("macro", _macro_validator))

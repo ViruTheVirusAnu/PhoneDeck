@@ -8,7 +8,8 @@ ExecStart=%h/.local/share/phonedeck/venv/bin/python -m phonedeck
 Environment=PYTHONUNBUFFERED=1
 Restart=on-failure
 RestartSec=3
-NoNewPrivileges=true
+# NoNewPrivileges is intentionally not set: the optional HP fan helper is
+# invoked through a narrowly scoped NOPASSWD sudoers rule. See SECURITY.md.
 
 [Install]
 WantedBy=default.target

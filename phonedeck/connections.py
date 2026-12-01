@@ -1,5 +1,7 @@
 """Tracks open WebSocket connections per paired device so a revoked device can be cut off at once."""
 
+import asyncio
+
 from .protocol import CLOSE_REVOKED as REVOKED_CODE  # WebSocket close code 4001: "device revoked"
 
 
@@ -34,14 +36,18 @@ class Connections:
         except Exception:
             pass
 
+    @staticmethod
+    async def _send(ws, message):
+        try:
+            await asyncio.wait_for(ws.send_json(message), 2.0)
+        except Exception:
+            pass
+
     async def broadcast(self, message):
-        """Send one message to every connected phone. A broken connection never stops the rest."""
-        for sockets in list(self._by_device.values()):
-            for ws in list(sockets):
-                try:
-                    await ws.send_json(message)
-                except Exception:
-                    pass
+        """Send one message to every connected phone in parallel; a slow phone cannot block the rest."""
+        clients = [ws for sockets in list(self._by_device.values()) for ws in list(sockets)]
+        if clients:
+            await asyncio.gather(*(self._send(ws, message) for ws in clients))
 
     async def close_device(self, device_id):
         sockets = list(self._by_device.get(device_id, ()))

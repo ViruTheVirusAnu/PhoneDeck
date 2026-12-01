@@ -12,6 +12,25 @@ say "Media players seen over MPRIS"
 if command -v playerctl >/dev/null; then playerctl -l 2>&1 || true; else echo "playerctl missing -> sudo pacman -S playerctl"; fi
 say "systemd user manager"
 systemctl --user is-system-running 2>&1 || true
+say "HP fan control"
+fan_found=0
+for name in /sys/class/hwmon/hwmon*/name; do
+  [ -r "$name" ] || continue
+  [ "$(cat "$name" 2>/dev/null)" = "hp" ] || continue
+  fan_found=1
+  dir=${name%/name}
+  echo "controller: $dir"
+  printf 'fans:'
+  for f in "$dir"/fan*_input; do
+    [ -r "$f" ] && printf ' %s RPM' "$(cat "$f" 2>/dev/null)"
+  done
+  echo
+  echo "pwm1_enable: $(cat "$dir/pwm1_enable" 2>/dev/null || echo missing) (0=Max, 2=Auto)"
+  [ -e "$dir/pwm1" ] && echo "manual pwm1 present" || echo "no manual pwm1: Auto/Max only, fan direction cannot be reversed"
+  [ -x /usr/local/libexec/phonedeck-fan ] && echo "helper: installed" || echo "helper: not installed (run bash install.sh)"
+  break
+done
+[ "$fan_found" = 1 ] || echo "No HP fan controller found; the Cooling card stays hidden."
 say "Programs the default buttons use"
 for c in firefox code konsole dolphin steam discord spotify notify-send loginctl; do
   printf '%-12s %s\n' "$c" "$(command -v "$c" || echo 'not found (edit config.json later)')"

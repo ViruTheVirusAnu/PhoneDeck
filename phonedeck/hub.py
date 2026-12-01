@@ -46,10 +46,10 @@ class StateHub:
                 await self._refresh()
                 try:
                     await asyncio.wait_for(self._poke.wait(), self.interval)
-                    await asyncio.sleep(self.settle)
                 except asyncio.TimeoutError:
                     pass
-                self._poke.clear()
+                self._poke.clear()          # consume this poke; one arriving during settle stays pending
+                await asyncio.sleep(self.settle)
         finally:
             if not self._clients:
                 self._last = {}

@@ -1,0 +1,40 @@
+#!/bin/sh
+# Narrow root helper for HP fan mode. Installed by install.sh with a sudoers
+# rule that allows only the two fixed arguments below. Never accepts a duty
+# cycle, a fan index or any other user-controlled value.
+set -eu
+
+if [ "$#" -ne 1 ]; then
+  echo "usage: phonedeck-fan auto|max" >&2
+  exit 64
+fi
+
+case "$1" in
+  auto) value=2 ;;
+  max)  value=0 ;;
+  *) echo "usage: phonedeck-fan auto|max" >&2; exit 64 ;;
+esac
+
+found=0
+for name in /sys/class/hwmon/hwmon*/name; do
+  [ -r "$name" ] || continue
+  [ "$(cat "$name" 2>/dev/null)" = "hp" ] || continue
+  found=1
+  dir=${name%/name}
+  [ -e "$dir/pwm1_enable" ] || continue
+  [ -w "$dir/pwm1_enable" ] || continue
+  printf '%s\n' "$value" > "$dir/pwm1_enable" || { echo "could not write hp fan mode" >&2; exit 3; }
+  # Confirm the kernel accepted the write instead of reporting a false success.
+  [ "$(cat "$dir/pwm1_enable" 2>/dev/null)" = "$value" ] || {
+    echo "hp fan mode did not change" >&2
+    exit 4
+  }
+  exit 0
+done
+
+if [ "$found" = 1 ]; then
+  echo "hp fan mode is not writable" >&2
+else
+  echo "No hp fan controller found" >&2
+fi
+exit 1

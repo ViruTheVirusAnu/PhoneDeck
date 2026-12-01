@@ -7,6 +7,8 @@ Only a SHA-256 hash of each token is stored on the PC.
 import hashlib
 import hmac
 import json
+import logging
+import os
 import secrets
 import time
 from collections import defaultdict
@@ -14,10 +16,13 @@ from pathlib import Path
 
 from .config import atomic_write_json
 
+log = logging.getLogger("phonedeck.auth")
+
 
 # "deck": buttons, media, volume, apps.  "input": touchpad/keyboard (off by default).
 # "manage": see and revoke OTHER phones, rename them, create pairing codes. Off by default, granted only from the laptop.
-KNOWN_CAPS = ("deck", "input", "manage")
+# "thermal": HP fan Auto/Max through the installed root helper. Off by default, granted only from the laptop.
+KNOWN_CAPS = ("deck", "input", "manage", "thermal")
 DEFAULT_CAPS = ["deck"]
 
 
@@ -42,11 +47,34 @@ class Auth:
         self.devices = []
         self._last_save = 0.0
         if self.path.exists():
-            self.devices = json.loads(self.path.read_text(encoding="utf-8")).get("devices", [])
+            try:
+                os.chmod(self.path, 0o600)   # tighten files written by older versions
+                raw = json.loads(self.path.read_text(encoding="utf-8"))
+            except (OSError, ValueError) as e:
+                log.warning("Ignoring unreadable devices file %s: %s", self.path, e)
+                raw = {}
+            entries = raw.get("devices", []) if isinstance(raw, dict) else []
+            if isinstance(entries, list):
+                for d in entries:
+                    if (isinstance(d, dict) and isinstance(d.get("id"), str)
+                            and isinstance(d.get("hash"), str)):
+                        self.devices.append(d)
+                    else:
+                        log.warning("Skipping malformed device entry in %s", self.path)
+            else:
+                log.warning('devices.json "devices" is not a list; starting with no paired phones')
 
     @staticmethod
     def _hash(token):
         return hashlib.sha256(token.encode()).hexdigest()
+
+    @staticmethod
+    def _clean_name(name):
+        """One cleaning rule for names entered at pairing time and later renames."""
+        clean = " ".join("".join(ch for ch in str(name or "") if ch.isprintable()).split())
+        if not 1 <= len(clean) <= 40:
+            return "Phone"
+        return clean
 
     def _save(self):
         atomic_write_json(self.path, {"devices": self.devices})
@@ -74,8 +102,12 @@ class Auth:
             raise PairingError("That code is not right.", 403)
         self._code = None
         token = secrets.token_urlsafe(32)
+        existing_ids = {d.get("id") for d in self.devices}
+        device_id = secrets.token_hex(8)
+        while device_id in existing_ids:
+            device_id = secrets.token_hex(8)
         self.devices.append({
-            "id": secrets.token_hex(4), "name": name or "Phone",
+            "id": device_id, "name": self._clean_name(name),
             "hash": self._hash(token), "created": int(now), "caps": list(DEFAULT_CAPS),
             "last_seen": int(now), "last_ip": ip,
         })
