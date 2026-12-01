@@ -1,12 +1,33 @@
 /* The connection to the laptop: WebSocket, heartbeat, reconnection, requests with acknowledgements, pairing. */
 import { S, bus, toast } from "./core.js";
 
-const TOKEN_KEY = "phonedeck.token";   // same key as V1: phones that are already paired stay paired
-export const token = () => { try { return localStorage.getItem(TOKEN_KEY); } catch { return null; } };
-const setToken = (t) => { try { if (t) localStorage.setItem(TOKEN_KEY, t); else localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } };
+const TOKEN_KEY = "phonedeck.token";   // browser fallback; the Android shell uses the native store
+/* The Android shell exposes a Keystore-backed store. A normal browser has no bridge and keeps localStorage. */
+const NATIVE = (() => { try { return window.PhoneDeckNative || null; } catch { return null; } })();
+export const token = () => {
+  try {
+    if (NATIVE) {
+      const stored = NATIVE.getToken();
+      if (stored) return stored;
+      // One-time migration from an earlier WebView build that used localStorage.
+      const legacy = localStorage.getItem(TOKEN_KEY);
+      if (legacy) { NATIVE.setToken(legacy); localStorage.removeItem(TOKEN_KEY); return legacy; }
+      return null;
+    }
+    return localStorage.getItem(TOKEN_KEY);
+  } catch { return null; }
+};
+const setToken = (t) => {
+  try {
+    if (NATIVE) { if (t) NATIVE.setToken(t); else NATIVE.clearToken(); }
+    else if (t) localStorage.setItem(TOKEN_KEY, t);
+    else localStorage.removeItem(TOKEN_KEY);
+  } catch { /* ignore */ }
+};
 
-let ws = null, timer = null, hb = null, retry = 0, seq = 0, lastRx = 0;
+let ws = null, timer = null, connectTimer = null, hb = null, retry = 0, seq = 0, lastRx = 0;
 let hbInterval = 10000, hbTimeout = 25000;
+const CONNECT_TIMEOUT = 8000;
 const pending = new Map();
 
 function setConn(state, message = "") {
@@ -15,6 +36,7 @@ function setConn(state, message = "") {
   bus.emit("conn");
 }
 function stopHeartbeat() { clearInterval(hb); hb = null; }
+function stopConnectTimer() { clearTimeout(connectTimer); connectTimer = null; }
 function failPending(reason) {
   for (const p of pending.values()) { clearTimeout(p.timer); p.reject(new Error(reason)); }
   pending.clear();
@@ -24,10 +46,13 @@ function failPending(reason) {
 export function forgetLocally(message) {
   setToken(null);
   clearTimeout(timer);
+  stopConnectTimer();
   stopHeartbeat();
   failPending("This phone is no longer paired");
   if (ws) { ws.onmessage = ws.onclose = null; try { ws.close(); } catch { /* already closed */ } ws = null; }
-  Object.assign(S, { cfg: null, you: null, devices: null, canManage: false, meId: null, np: null, vol: null, host: "", lastSync: 0 });
+  Object.assign(S, { cfg: null, you: null, devices: null, canManage: false, canThermal: false, meId: null,
+                     np: null, vol: null, sys: null, active: null, host: "", version: "", protocol: 0,
+                     connMsg: "", retryAt: 0, lastSync: 0, levels: null });
   S.conn = "connecting";
   retry = 0;
   bus.emit("unpaired", message);
@@ -38,6 +63,7 @@ function lost(socket, code, why) {
   if (socket !== ws) return;                         // an old socket reporting late
   socket.onmessage = socket.onclose = null;
   try { socket.close(); } catch { /* already closed */ }
+  stopConnectTimer();
   stopHeartbeat();
   failPending("Connection to the laptop was lost");
   if (code === 4001 && token()) { forgetLocally("This phone was unpaired from the laptop"); return; }
@@ -61,14 +87,29 @@ function startHeartbeat() {
 
 export function connect() {
   clearTimeout(timer);
+  stopConnectTimer();
   if (ws) { ws.onmessage = ws.onclose = null; try { ws.close(); } catch { /* ignore */ } }   // never two sockets at once
   stopHeartbeat();
   setConn("connecting", retry ? S.connMsg : "");
   const socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   ws = socket;
   lastRx = Date.now();
-  socket.onopen = () => { socket._opened = true; socket.send(JSON.stringify({ type: "auth", token: token() })); };
-  socket.onmessage = (e) => { lastRx = Date.now(); S.lastSync = lastRx; onMessage(JSON.parse(e.data)); };
+  // A mobile network can leave a socket stuck in CONNECTING forever. Never wait indefinitely.
+  connectTimer = setTimeout(() => {
+    if (socket === ws && socket.readyState !== WebSocket.OPEN) lost(socket, undefined, "timeout");
+  }, CONNECT_TIMEOUT);
+  socket.onopen = () => {
+    stopConnectTimer();
+    socket._opened = true;
+    socket.send(JSON.stringify({ type: "auth", token: token() }));
+  };
+  socket.onmessage = (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch { return; }   // do not mark a bad frame as a healthy heartbeat
+    lastRx = Date.now();
+    S.lastSync = lastRx;
+    onMessage(msg);
+  };
   socket.onclose = (e) => lost(socket, e.code);
 }
 export function retryNow() { retry = 0; connect(); }
@@ -128,26 +169,62 @@ function onMessage(m) {
   if (m.type === "ready") {
     retry = 0;
     S.cfg = m.config;
+    S.active = null;                                  // the hub sends a fresh value right after ready
     S.host = m.host || "";
     S.version = m.version || "";
     S.protocol = m.protocol || 0;
     S.you = m.you || null;
     S.meId = S.you ? S.you.id : null;
     S.canManage = Boolean(S.you && S.you.caps.includes("manage"));
-    if (m.heartbeat) { hbInterval = m.heartbeat.interval * 1000; hbTimeout = m.heartbeat.timeout * 1000; }
+    S.canThermal = Boolean(S.you && S.you.caps.includes("thermal"));
+    if (m.heartbeat) {
+      const interval = Number(m.heartbeat.interval) * 1000;
+      const timeout = Number(m.heartbeat.timeout) * 1000;
+      if (Number.isFinite(interval) && interval >= 1000) hbInterval = interval;
+      if (Number.isFinite(timeout) && timeout >= 3000) hbTimeout = timeout;
+    }
     startHeartbeat();
     setConn("online");
     bus.emit("ready");
   } else if (m.type === "state") {                   // partial updates: only the topics that changed are present
     if ("now_playing" in m) S.np = m.now_playing;
     if ("volume" in m) S.vol = m.volume;
+    if ("system_stats" in m) S.sys = m.system_stats;
+    if ("active_window" in m) S.active = m.active_window;
     bus.emit("state");
   } else if (m.type === "config") { S.cfg = m.config; bus.emit("config"); }          // another phone edited the deck
-  else if (m.type === "devices_changed") bus.emit("devices_changed");
+  else if (m.type === "levels") { S.levels = m; bus.emit("levels", m); }               // Party mode audio bands
+  else if (m.type === "devices_changed") { bus.emit("devices_changed"); refreshIdentity(); }
   else if (m.type === "ack") settle(m);
   else if (m.type === "error") toast(m.message, "error");
   else if (m.type === "revoked") { if (token()) forgetLocally("This phone was unpaired from the laptop"); }
   else if (m.type === "auth_failed") forgetLocally("This phone is no longer paired");
+}
+
+/* Capabilities can change while the socket stays open (for example `phonedeck allow <id> manage`).
+   Re-read our own device so screens update without reconnecting. */
+let refreshingIdentity = false, identityDirty = false;
+async function refreshIdentity() {
+  if (S.conn !== "online") return;
+  if (refreshingIdentity) { identityDirty = true; return; }
+  refreshingIdentity = true;
+  try {
+    do {
+      identityDirty = false;
+      const data = await api("GET", "/api/devices");
+      if (data && typeof data.you === "string") S.meId = data.you;
+      const self = Array.isArray(data.devices) ? data.devices.find((d) => d.id === S.meId) : null;
+      if (self) S.you = { ...(S.you || {}), ...self };
+      if (typeof data.can_manage === "boolean") S.canManage = data.can_manage;
+      S.canThermal = Boolean(S.you && Array.isArray(S.you.caps) && S.you.caps.includes("thermal"));
+      if (Array.isArray(data.devices)) S.devices = data.devices;
+      bus.emit("devices_loaded");
+    } while (identityDirty);
+  } catch {
+    // The next devices_changed / reconnect will try again.
+  } finally {
+    refreshingIdentity = false;
+  }
 }
 
 /* ---------- REST ---------- */

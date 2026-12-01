@@ -2,7 +2,16 @@
 export const $ = (sel, root = document) => root.querySelector(sel);
 export const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 export const rand = () => Math.random().toString(36).slice(2, 9);
-export const buzz = () => navigator.vibrate && navigator.vibrate(12);
+export function buzz(kind = "tap") {
+  if (!("vibrate" in navigator)) return;
+  try {
+    if (kind === "tap") navigator.vibrate(12);
+    else if (kind === "success") navigator.vibrate([15, 30, 20]);
+    else if (kind === "error") navigator.vibrate([40, 50, 40]);
+    else if (Array.isArray(kind)) navigator.vibrate(kind);
+    else navigator.vibrate(12);
+  } catch { /* ignore */ }
+}
 
 /** h("button", {class: "btn", onclick: fn}, "Label", child...) builds a DOM node. Text is always inserted as text. */
 export function h(tag, attrs = {}, ...kids) {
@@ -35,16 +44,21 @@ export function icon(name, cls = "") {
 const handlers = {};
 export const bus = {
   on(event, fn) { (handlers[event] ||= []).push(fn); return () => { handlers[event] = (handlers[event] || []).filter((f) => f !== fn); }; },
-  emit(event, data) { for (const fn of (handlers[event] || []).slice()) fn(data); },
+  emit(event, data) {
+    for (const fn of (handlers[event] || []).slice()) {
+      try { fn(data); } catch (err) { console.error(`bus handler for ${event} failed`, err); }
+    }
+  },
 };
 
 /* ---------- shared state (written by conn.js, read by screens) ---------- */
 export const S = {
   conn: "connecting", connMsg: "", retryAt: 0, lastSync: 0,
   cfg: null, host: "", version: "", protocol: 0, you: null,
-  np: null, vol: null,
-  devices: null, canManage: false, meId: null,
-  screen: "home", page: null,
+  np: null, vol: null, sys: null, active: null,
+  devices: null, canManage: false, canThermal: false, meId: null,
+  levels: null,
+  screen: "dashboard", page: null,
 };
 
 /* ---------- toast ---------- */
@@ -67,13 +81,15 @@ export function syncDisabled(root = document) {
   for (const el of $$("[data-need]", root)) el.disabled = !ok[el.dataset.need];
 }
 
-/* ---------- bottom sheet + dialogs (replaces the browser's prompt()/confirm()) ---------- */
+/* ---------- bottom sheet + dialogs (dual modal stacking architecture) ---------- */
 let lastFocus = null, closeCallback = null;
+let dialogLastFocus = null, dialogCloseCallback = null;
 const focusable = (root) => $$('button:not([disabled]), input:not([disabled]), select:not([disabled]), [href], [tabindex]:not([tabindex="-1"])', root);
 
-export function openSheet(nodes, { label = "Dialog", onClose } = {}) {
+export function openSheet(nodes, { label = "Sheet", onClose } = {}) {
   const sheet = $("#sheet");
-  if (sheet.hidden) lastFocus = document.activeElement;
+  if (!sheet.hidden) closeSheet();          // run the previous sheet's cleanup (timers, subscriptions)
+  else lastFocus = document.activeElement;
   closeCallback = onClose || null;
   sheet.setAttribute("aria-label", label);
   sheet.replaceChildren(...[nodes].flat(Infinity));
@@ -82,9 +98,10 @@ export function openSheet(nodes, { label = "Dialog", onClose } = {}) {
   const first = $("[autofocus]", sheet) || focusable(sheet)[0];
   if (first) first.focus();
 }
+
 export function closeSheet() {
   const sheet = $("#sheet");
-  if (sheet.hidden) return;
+  if (!sheet || sheet.hidden) return;
   sheet.hidden = true;
   $("#scrim").hidden = true;
   const cb = closeCallback;
@@ -92,27 +109,73 @@ export function closeSheet() {
   if (lastFocus && lastFocus.isConnected) lastFocus.focus();
   if (cb) cb();
 }
+
+export function openDialog(nodes, { label = "Dialog", onClose } = {}) {
+  const dlg = $("#dialog");
+  dialogLastFocus = document.activeElement;
+  dialogCloseCallback = onClose || null;
+  dlg.setAttribute("aria-label", label);
+  dlg.replaceChildren(...[nodes].flat(Infinity));
+  dlg.hidden = false;
+  const scrim = $("#dialog-scrim");
+  if (scrim) scrim.hidden = false;
+  const first = $("[autofocus]", dlg) || focusable(dlg)[0];
+  if (first) first.focus();
+}
+
+export function closeDialog() {
+  const dlg = $("#dialog");
+  if (!dlg || dlg.hidden) return;
+  dlg.hidden = true;
+  const scrim = $("#dialog-scrim");
+  if (scrim) scrim.hidden = true;
+  const cb = dialogCloseCallback;
+  dialogCloseCallback = null;
+  if (dialogLastFocus && dialogLastFocus.isConnected) dialogLastFocus.focus();
+  if (cb) cb();
+}
+
 export function initSheets() {
-  $("#scrim").addEventListener("click", closeSheet);
+  const scrim = $("#scrim");
+  if (scrim) scrim.addEventListener("click", () => {
+    const dlg = $("#dialog");
+    if (dlg && !dlg.hidden) return;
+    closeSheet();
+  });
+  const dlgScrim = $("#dialog-scrim");
+  if (dlgScrim) dlgScrim.addEventListener("click", closeDialog);
+
   document.addEventListener("keydown", (e) => {
+    const dlg = $("#dialog");
     const sheet = $("#sheet");
-    if (sheet.hidden) return;
-    if (e.key === "Escape") { closeSheet(); return; }
-    if (e.key !== "Tab") return;                       // keep keyboard focus inside the open dialog
-    const items = focusable(sheet);
+    const isDlgOpen = dlg && !dlg.hidden;
+    const isSheetOpen = sheet && !sheet.hidden;
+
+    if (!isDlgOpen && !isSheetOpen) return;
+
+    if (e.key === "Escape") {
+      if (isDlgOpen) { closeDialog(); return; }
+      if (isSheetOpen) { closeSheet(); return; }
+    }
+
+    if (e.key !== "Tab") return;
+
+    const activeContainer = isDlgOpen ? dlg : sheet;
+    const items = focusable(activeContainer);
     if (!items.length) return;
     const first = items[0], last = items[items.length - 1];
     if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   });
 }
+export const initModals = initSheets;
 
 /** Resolves true/false. Closing the dialog any other way counts as "no". */
 export function confirmDialog({ title, body, confirmLabel = "Confirm", danger = false }) {
   return new Promise((resolve) => {
     let done = false;
-    const finish = (value) => { if (done) return; done = true; closeSheet(); resolve(value); };
-    openSheet([
+    const finish = (value) => { if (done) return; done = true; closeDialog(); resolve(value); };
+    openDialog([
       h("h2", {}, title), h("p", {}, body),
       h("div", { class: "actions" },
         h("button", { class: "btn", onclick: () => finish(false) }, "Cancel"),
@@ -120,15 +183,16 @@ export function confirmDialog({ title, body, confirmLabel = "Confirm", danger = 
     ], { label: title, onClose: () => finish(false) });
   });
 }
+
 /** Resolves the entered text, or null if cancelled. */
 export function textDialog({ title, label, value = "", confirmLabel = "Save", maxlength = 40 }) {
   return new Promise((resolve) => {
     let done = false;
-    const finish = (v) => { if (done) return; done = true; closeSheet(); resolve(v); };
+    const finish = (v) => { if (done) return; done = true; closeDialog(); resolve(v); };
     const input = h("input", { type: "text", maxlength, value, autofocus: true, id: "dlg-input", autocomplete: "off" });
     const submit = () => { const text = input.value.trim(); if (text) finish(text); else input.focus(); };
     input.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
-    openSheet([
+    openDialog([
       h("h2", {}, title),
       h("div", { class: "field" }, h("label", { for: "dlg-input" }, label), input),
       h("div", { class: "actions" },
