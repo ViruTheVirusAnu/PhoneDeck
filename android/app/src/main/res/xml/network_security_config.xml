@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config xmlns:tools="http://schemas.android.com/tools">
+    <!--
+      PhoneDeck is a LAN tool: the laptop serves plain HTTP on the local network.
+      Cleartext is required for http:// and ws://. The app never loads arbitrary
+      sites; MainActivity keeps navigation on the paired laptop's origin.
+    -->
+    <base-config
+        cleartextTrafficPermitted="true"
+        tools:ignore="InsecureBaseConfiguration">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
