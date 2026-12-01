@@ -1,12 +1,16 @@
-"""Real frontend against the real backend protocol code (session, hub, registry, auth, route handlers) over a tiny WebSocket stand-in.
+"""LEGACY end-to-end check for the pre-2.3 DOM (home/controls/devices).
 
-OPTIONAL developer check. Needs Playwright and a Chromium build:  pip install playwright && playwright install chromium
-It is not part of `python3 -m unittest discover` and is never needed to run PhoneDeck.
-Run from the repo root:  python3 tests/browser/real_backend_e2e.py
+Kept for reference only: the selectors and fake route table predate the five-screen UI. The maintained browser
+check is `tests/browser/smoke_ui.py`. Set PHONEDECK_RUN_LEGACY_UI=1 to run this file anyway.
 """
 """Real frontend  <->  real backend protocol code. Only the HTTP/WebSocket transport is a tiny stdlib stand-in."""
 import asyncio, base64, hashlib, json, os, socket, stat, struct, sys, tempfile, threading
 from pathlib import Path
+
+if os.environ.get("PHONEDECK_RUN_LEGACY_UI") != "1":
+    raise SystemExit("This suite targets the pre-2.3 DOM. Use tests/browser/smoke_ui.py "
+                     "(or set PHONEDECK_RUN_LEGACY_UI=1 to run it anyway).")
+
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO)); sys.path.insert(0, str(REPO / "tests"))
 import test_server_glue as G            # installs fastapi stand-ins when FastAPI is absent; gives us the fake player scripts

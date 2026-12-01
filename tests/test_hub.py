@@ -56,7 +56,9 @@ class HubTests(unittest.IsolatedAsyncioTestCase):
         self.assertGreaterEqual(len(sequences[0]), 3)
         self.assertEqual(sequences[0], sequences[1])
         self.assertEqual(sequences[1], sequences[2])          # identical values: one poll served everybody
-        self.assertEqual(counter.state["n"], len(sequences[0]))  # the source ran once per cycle, not once per phone
+        # The source ran once per cycle, not once per phone. A poll can be in flight when the sleep ends,
+        # so allow the counter to be one ahead of the last delivered message.
+        self.assertIn(counter.state["n"] - len(sequences[0]), (0, 1))
 
     async def test_only_changed_topics_are_sent(self):
         async def constant():

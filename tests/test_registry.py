@@ -2,6 +2,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -13,7 +14,7 @@ CFG = {"apps": [{"id": "firefox", "argv": ["firefox"]}], "commands": [{"id": "lo
 
 class RegistryTests(unittest.IsolatedAsyncioTestCase):
     def test_builtin_types_present(self):
-        self.assertEqual(REGISTRY.names(), ["app", "command", "media", "volume", "volume_set"])
+        self.assertEqual(REGISTRY.names(), ["app", "command", "macro", "media", "sound", "volume", "volume_set"])
 
     def test_valid_actions_pass_and_are_cleaned(self):
         self.assertEqual(REGISTRY.validate({"type": "media", "value": "next", "junk": 1}, CFG),
@@ -50,6 +51,70 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
 
     def test_builtin_types_need_the_deck_capability(self):
         self.assertTrue(all(REGISTRY.get(n).cap == "deck" for n in REGISTRY.names()))
+
+    def test_macro_validation_cleans_and_orders_steps(self):
+        action = {"type": "macro", "steps": [
+            {"action": {"type": "media", "value": "play-pause"}, "delay": 250},
+            {"action": {"type": "app", "value": "firefox"}, "delay": "nope"},
+            {"action": {"type": "command", "value": "lock"}},
+        ]}
+        clean = REGISTRY.validate(action, CFG, for_button=True)
+        self.assertEqual(clean, {"type": "macro", "steps": [
+            {"action": {"type": "media", "value": "play-pause"}, "delay": 250},
+            {"action": {"type": "app", "value": "firefox"}, "delay": 0},
+            {"action": {"type": "command", "value": "lock"}, "delay": 0},
+        ]})
+
+    def test_macro_delays_are_clamped(self):
+        clean = REGISTRY.validate({"type": "macro", "steps": [
+            {"action": {"type": "volume", "value": "up"}, "delay": -40},
+            {"action": {"type": "volume", "value": "down"}, "delay": 999999},
+        ]}, CFG)
+        self.assertEqual([s["delay"] for s in clean["steps"]], [0, 5000])
+
+    def test_macro_rejects_bad_shapes_nested_macros_and_disallowed_steps(self):
+        bad = [
+            {},
+            {"type": "macro", "steps": []},
+            {"type": "macro", "steps": "nope"},
+            {"type": "macro", "steps": ["media"]},
+            {"type": "macro", "steps": [{"action": "nope"}]},
+            {"type": "macro", "steps": [{"action": {"type": "macro", "steps": []}}]},
+            {"type": "macro", "steps": [{"action": {"type": "shell", "value": "x"}}]},
+            {"type": "macro", "steps": [{"action": {"type": "volume_set", "level": 40}}]},
+            {"type": "macro", "steps": [{"action": {"type": "app", "value": "evil"}}]},
+        ]
+        for action in bad:
+            with self.assertRaises(ValueError, msg=str(action)):
+                REGISTRY.validate(action, CFG, for_button=True)
+        too_many = {"type": "macro", "steps": [{"action": {"type": "media", "value": "next"}}] * 11}
+        with self.assertRaises(ValueError):
+            REGISTRY.validate(too_many, CFG)
+
+    async def test_macro_handler_runs_steps_in_order_and_caps_delays(self):
+        from phonedeck import actions
+        seen = []
+
+        class FakeRegistry:
+            async def execute(self, action, cfg):
+                seen.append(action)
+
+        async def fake_sleep(delay):
+            seen.append(("sleep", delay))
+
+        macro = {"type": "macro", "steps": [
+            {"action": {"type": "media", "value": "next"}, "delay": 0},
+            {"action": {"type": "volume", "value": "up"}, "delay": 250},
+            {"action": {"type": "app", "value": "firefox"}, "delay": 9000},
+        ]}
+        with mock.patch.object(actions, "REGISTRY", FakeRegistry()), \
+                mock.patch.object(actions.asyncio, "sleep", fake_sleep):
+            await actions._macro(macro, CFG)
+        self.assertEqual(seen, [
+            {"type": "media", "value": "next"}, ("sleep", 0.25),
+            {"type": "volume", "value": "up"}, ("sleep", 5.0),
+            {"type": "app", "value": "firefox"},
+        ])
 
     async def test_execute_runs_handler_with_clean_action(self):
         reg, calls = ActionRegistry(), []

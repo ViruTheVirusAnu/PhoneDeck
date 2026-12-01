@@ -1,11 +1,15 @@
-"""Browser UI suite: navigation, action feedback, devices, reconnection, themes, responsive layouts (fake laptop).
+"""LEGACY browser suite for the pre-2.3 DOM (home/controls/devices).
 
-OPTIONAL developer check. Needs Playwright and a Chromium build:  pip install playwright && playwright install chromium
-It is not part of `python3 -m unittest discover` and is never needed to run PhoneDeck.
-Run from the repo root:  python3 tests/browser/ui_suite.py
+This suite is kept for reference only: it selects screens and classes that no longer exist. The maintained
+browser check is `tests/browser/smoke_ui.py`. Set PHONEDECK_RUN_LEGACY_UI=1 to run this file anyway.
 """
-import json, threading, http.server, functools, re, sys, tempfile
+import json, os, threading, http.server, functools, re, sys, tempfile
 from pathlib import Path
+
+if os.environ.get("PHONEDECK_RUN_LEGACY_UI") != "1":
+    raise SystemExit("This suite targets the pre-2.3 DOM. Use tests/browser/smoke_ui.py "
+                     "(or set PHONEDECK_RUN_LEGACY_UI=1 to run it anyway).")
+
 from playwright.sync_api import sync_playwright
 
 REPO = Path(__file__).resolve().parents[2]

@@ -1,0 +1,86 @@
+"""Guardrails for the Android companion shell (no Android SDK needed to run these)."""
+
+import re
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+ANDROID = REPO_ROOT / "android"
+APP = ANDROID / "app" / "src" / "main"
+WORKFLOW = REPO_ROOT / ".github" / "workflows" / "android.yml"
+
+
+class AndroidShellTests(unittest.TestCase):
+    def setUp(self):
+        self.gradle = (ANDROID / "app" / "build.gradle.kts").read_text(encoding="utf-8")
+        self.manifest = (APP / "AndroidManifest.xml").read_text(encoding="utf-8")
+        self.conn_js = (REPO_ROOT / "phonedeck" / "web" / "js" / "conn.js").read_text(encoding="utf-8")
+        self.activity = (
+            APP / "java" / "io" / "github" / "viruthevirusanu" / "phonedeck" / "MainActivity.kt"
+        ).read_text(encoding="utf-8")
+        self.token_store = (
+            APP / "java" / "io" / "github" / "viruthevirusanu" / "phonedeck" / "TokenStore.kt"
+        ).read_text(encoding="utf-8")
+
+    def test_package_id_is_consistent(self):
+        self.assertIn('namespace = "io.github.viruthevirusanu.phonedeck"', self.gradle)
+        self.assertIn('applicationId = "io.github.viruthevirusanu.phonedeck"', self.gradle)
+        self.assertIn('android:name=".MainActivity"', self.manifest)
+
+    def test_lan_only_app_declares_internet_and_cleartext(self):
+        self.assertIn('android.permission.INTERNET', self.manifest)
+        self.assertIn('android:usesCleartextTraffic="true"', self.manifest)
+        self.assertIn('android:networkSecurityConfig="@xml/network_security_config"', self.manifest)
+        self.assertNotIn('android.permission.CAMERA', self.manifest)
+
+    def test_tokens_use_android_keystore(self):
+        self.assertIn('"AndroidKeyStore"', self.token_store)
+        self.assertIn('"AES/GCM/NoPadding"', self.token_store)
+        self.assertIn("KeyGenParameterSpec", self.token_store)
+
+    def test_web_ui_uses_native_token_store_when_present(self):
+        self.assertIn("window.PhoneDeckNative", self.conn_js)
+        self.assertIn("NATIVE.getToken()", self.conn_js)
+        self.assertIn("NATIVE.setToken", self.conn_js)
+        self.assertIn("localStorage.getItem(TOKEN_KEY)", self.conn_js)  # browser fallback
+
+    def test_bridge_name_matches_between_kotlin_and_javascript(self):
+        kotlin_name = re.search(r'const val BRIDGE = "([^"]+)"', self.activity)
+        self.assertIsNotNone(kotlin_name)
+        self.assertEqual(kotlin_name.group(1), "PhoneDeckNative")
+        self.assertIn("window.PhoneDeckNative", self.conn_js)
+
+    def test_bridge_methods_match_javascript(self):
+        for name in ("getToken", "setToken", "clearToken"):
+            self.assertIn(f"fun {name}(", self.activity)
+        self.assertIn("NATIVE.getToken()", self.conn_js)
+        self.assertIn("NATIVE.setToken", self.conn_js)
+        self.assertIn("NATIVE.clearToken()", self.conn_js)
+
+    def test_r8_keeps_the_javascript_bridge(self):
+        proguard = (ANDROID / "app" / "proguard-rules.pro").read_text(encoding="utf-8")
+        self.assertIn("isMinifyEnabled = true", self.gradle)
+        self.assertIn("@android.webkit.JavascriptInterface", proguard)
+        self.assertIn("NativeBridge", proguard)
+
+    def test_committed_gradle_wrapper_pins_gradle(self):
+        properties = (ANDROID / "gradle" / "wrapper" / "gradle-wrapper.properties").read_text(encoding="utf-8")
+        self.assertIn("gradle-8.9-bin.zip", properties)
+        self.assertTrue((ANDROID / "gradlew").exists())
+        self.assertTrue((ANDROID / "gradle" / "wrapper" / "gradle-wrapper.jar").exists())
+
+    def test_ci_builds_debug_and_publishes_signed_releases(self):
+        workflow = WORKFLOW.read_text(encoding="utf-8")
+        self.assertIn("assembleDebug", workflow)
+        self.assertIn("assembleRelease", workflow)
+        self.assertIn("PHONEDECK_KEYSTORE_BASE64", workflow)
+        self.assertIn("softprops/action-gh-release", workflow)
+        self.assertIn("SHA256SUMS", workflow)
+        self.assertIn('tags: ["android-v*"]', workflow)
+        self.assertIn("refs/tags/android-v", workflow)
+        self.assertIn("versionName", workflow)
+        self.assertIn("./gradlew --no-daemon assembleDebug", workflow)
+
+
+if __name__ == "__main__":
+    unittest.main()

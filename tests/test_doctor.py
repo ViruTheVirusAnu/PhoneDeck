@@ -21,6 +21,14 @@ class DoctorTests(unittest.TestCase):
         self.assertIn("sudo pacman -S playerctl", text)
         self.assertEqual([s for s, _ in results[:2]], [doctor.FAIL, doctor.FAIL])
 
+    def test_missing_clipboard_tool_is_reported(self):
+        with mock.patch.object(doctor.shutil, "which", return_value=None):
+            results = doctor.check_tools()
+        text = " | ".join(t for _, t in results)
+        self.assertIn("wl-clipboard", text)
+        status, _ = next((s, t) for s, t in results if "wl-clipboard" in t)
+        self.assertEqual(status, doctor.FAIL)
+
     def test_working_tools(self):
         outputs = {"wpctl": (0, "Volume: 0.40"), "playerctl": (0, "spotify\nfirefox")}
         with mock.patch.object(doctor.shutil, "which", return_value="/usr/bin/x"), \

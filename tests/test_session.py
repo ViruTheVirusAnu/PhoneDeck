@@ -5,11 +5,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from fakes import FakeSocket                                     # noqa: E402
+from phonedeck import levels                                     # noqa: E402
 from phonedeck.auth import Auth                                  # noqa: E402
 from phonedeck.connections import Connections                    # noqa: E402
 from phonedeck.errors import ActionError                         # noqa: E402
@@ -46,11 +48,14 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
 
         self.calls = []
         self.fail_with = None
+        self.block = None
         reg = ActionRegistry()
 
         async def handler(action, cfg):
             if self.fail_with:
                 raise self.fail_with
+            if self.block is not None:
+                await self.block.wait()
             self.calls.append(action)
         reg.register(ActionType("media", _value_in("media", MEDIA_VALUES), handler=handler))
         reg.register(ActionType("volume_set", lambda a, c: {"type": "volume_set", "level": a["level"]},
@@ -58,8 +63,11 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         reg.register(ActionType("app", lambda a, c: {"type": "app", "value": a.get("value")}, handler=handler))
         reg.register(ActionType("power", lambda a, c: {"type": "power", "value": a.get("value")},
                                 cap="input", handler=handler))     # needs a capability the phone lacks by default
+        reg.register(ActionType("macro", lambda a, c: {"type": "macro", "steps": a["steps"]},
+                                 handler=handler))
 
-        self.cfg = {"buttons": [button("b1"), button("b2", confirm=True),
+        self.cfg = {"apps": [{"id": "x", "name": "X", "argv": ["x"]}], "commands": [],
+                    "buttons": [button("b1"), button("b2", confirm=True),
                                 button("b3", "power", "x")]}
         self.hub = FakeHub()
         self.connections = Connections()
@@ -141,6 +149,58 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(task.done())
         await asyncio.wait_for(task, 1.5)                                # then silence ends it
         self.assertEqual(sock.closed_with, 4002)
+
+    # ---------- party mode audio levels ----------
+    @staticmethod
+    def _live_levels():
+        fake = mock.Mock()
+        fake.snapshot.return_value = {"bands": [0.5] * 8, "rms": 0.2, "silent": False,
+                                      "available": True, "reason": None}
+        return fake
+
+    async def test_levels_stream_starts_and_stops(self):
+        sock, task = await self.connect()
+        fake = self._live_levels()
+        with mock.patch.object(levels, "source", fake):
+            await self.say(sock, {"type": "levels", "on": True, "rid": 11}, wait=0.13)
+            msgs = [m for m in sock.sent if m["type"] == "levels"]
+            self.assertTrue(msgs)
+            self.assertEqual(msgs[0]["bands"], [0.5] * 8)
+            self.assertIn({"type": "ack", "rid": 11, "ok": True}, sock.sent)
+            self.assertEqual(fake.acquire.call_count, 1)
+
+            await self.say(sock, {"type": "levels", "on": False, "rid": 12}, wait=0.08)
+            self.assertEqual(fake.release.call_count, 1)
+            count = len([m for m in sock.sent if m["type"] == "levels"])
+            await asyncio.sleep(0.12)
+            self.assertEqual(len([m for m in sock.sent if m["type"] == "levels"]), count)
+        sock.hang_up()
+        await asyncio.wait_for(task, 1)
+
+    async def test_levels_needs_a_boolean(self):
+        sock, _ = await self.connect()
+        await self.say(sock, {"type": "levels", "on": "yes", "rid": 13})
+        ack = [m for m in sock.sent if m["type"] == "ack" and m.get("rid") == 13][0]
+        self.assertEqual((ack["ok"], ack["error"]["code"]), (False, "bad_request"))
+
+    async def test_a_failed_capture_is_reported_once_and_released(self):
+        sock, _ = await self.connect()
+        fake = mock.Mock()
+        fake.snapshot.return_value = {"bands": [0.0] * 8, "rms": 0.0, "silent": True,
+                                      "available": False, "reason": "pw-cat is not installed"}
+        with mock.patch.object(levels, "source", fake):
+            await self.say(sock, {"type": "levels", "on": True}, wait=0.12)
+            self.assertEqual(len([m for m in sock.sent if m["type"] == "levels"]), 1)
+            self.assertEqual(fake.release.call_count, 1)
+
+    async def test_disconnect_stops_the_levels_capture(self):
+        sock, task = await self.connect()
+        fake = self._live_levels()
+        with mock.patch.object(levels, "source", fake):
+            await self.say(sock, {"type": "levels", "on": True}, wait=0.08)
+            sock.hang_up()
+            await asyncio.wait_for(task, 1)
+            self.assertEqual(fake.release.call_count, 1)
 
     # ---------- actions and acks ----------
     async def test_press_runs_the_action_and_acks(self):
@@ -304,6 +364,74 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
             await self.say(other, {"type": "ping"}, wait=0.1)            # tablet keeps pinging
         self.assertEqual(mine.closed_with, 4001)
         self.assertIsNone(other.closed_with)
+
+    async def test_confirm_flag_cannot_be_bypassed_by_a_direct_launch(self):
+        self.cfg["buttons"].append(button("b4", "app", "x", confirm=True))
+        try:
+            sock, _ = await self.connect()
+            await self.say(sock, {"type": "launch", "app": "x", "rid": 1})
+            self.assertEqual(sock.sent[-1]["error"]["code"], "confirm_required")
+            await self.say(sock, {"type": "launch", "app": "x", "confirmed": True, "rid": 2})
+            self.assertEqual(sock.sent[-1], {"type": "ack", "rid": 2, "ok": True})
+        finally:
+            self.cfg["buttons"].pop()
+
+    async def test_a_phone_cannot_open_unlimited_sockets(self):
+        self.services.max_sockets = 1
+        first, _ = await self.connect()
+        second, task = await self.connect()
+        await asyncio.wait_for(task, 1)
+        self.assertEqual(second.closed_with, 1008)
+        self.assertEqual(second.types()[-1], "error")
+        self.assertEqual(self.connections.count(self.device_id), 1)
+        first.hang_up()
+
+    async def test_long_action_does_not_block_heartbeats(self):
+        sock, _ = await self.connect()
+        self.block = asyncio.Event()
+        await self.say(sock, {"type": "media", "value": "next", "rid": 11})
+        await self.say(sock, {"type": "ping", "rid": 12})
+        self.assertIn({"type": "pong", "rid": 12}, sock.sent)
+        self.assertEqual(self.calls, [])                 # still running, not lost
+        self.block.set()
+        await asyncio.sleep(0.05)
+        self.assertIn({"type": "ack", "rid": 11, "ok": True}, sock.sent)
+
+    async def test_actions_keep_their_order(self):
+        sock, _ = await self.connect()
+        self.block = asyncio.Event()
+        await self.say(sock, {"type": "media", "value": "next", "rid": 21})
+        await self.say(sock, {"type": "media", "value": "previous", "rid": 22})
+        await asyncio.sleep(0.05)
+        self.assertEqual(self.calls, [])
+        self.block.set()
+        await asyncio.sleep(0.1)
+        self.assertEqual([call["value"] for call in self.calls], ["next", "previous"])
+        self.assertIn({"type": "ack", "rid": 22, "ok": True}, sock.sent)
+
+    async def test_action_backlog_is_bounded(self):
+        sock, _ = await self.connect()
+        self.block = asyncio.Event()
+        for i in range(Session.MAX_PENDING_ACTIONS):
+            sock.feed({"type": "media", "value": "next", "rid": 100 + i})
+        await asyncio.sleep(0.1)
+        await self.say(sock, {"type": "media", "value": "next", "rid": 200})
+        busy = next(m for m in sock.sent if m.get("rid") == 200)
+        self.assertEqual(busy["error"]["code"], "busy")
+        self.block.set()
+        await asyncio.sleep(0.1)
+        self.assertEqual(len(self.calls), Session.MAX_PENDING_ACTIONS)
+
+    async def test_macro_steps_cannot_escalate_capabilities(self):
+        sock, _ = await self.connect()
+        msg = {"type": "macro", "steps": [{"action": {"type": "power", "value": "x"}}], "rid": 1}
+        await self.say(sock, msg)
+        self.assertEqual(sock.sent[-1]["error"]["code"], "forbidden")
+        self.assertEqual(self.calls, [])
+
+        self.auth.set_cap(self.device_id, "input", True)
+        await self.say(sock, {**msg, "rid": 2})
+        self.assertEqual(sock.sent[-1], {"type": "ack", "rid": 2, "ok": True})
 
 
 if __name__ == "__main__":

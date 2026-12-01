@@ -26,6 +26,7 @@ class CapabilityTests(unittest.TestCase):
     def test_new_devices_get_deck_only(self):
         self.assertTrue(self.auth.has_cap(self.id, "deck"))
         self.assertFalse(self.auth.has_cap(self.id, "input"))
+        self.assertFalse(self.auth.has_cap(self.id, "thermal"))
 
     def test_phones_paired_by_v1_keep_working_with_deck_only(self):
         self.path.write_text(json.dumps({"devices": [{
@@ -42,6 +43,13 @@ class CapabilityTests(unittest.TestCase):
         self.assertTrue(self.auth.set_cap(self.id, "input", False))
         self.assertFalse(self.auth.has_cap(self.id, "input"))
         self.assertTrue(self.auth.has_cap(self.id, "deck"))              # untouched
+
+    def test_thermal_can_be_granted_and_persists(self):
+        self.assertTrue(self.auth.set_cap(self.id, "thermal", True))
+        self.assertTrue(self.auth.has_cap(self.id, "thermal"))
+        self.assertTrue(Auth(self.path).has_cap(self.id, "thermal"))
+        self.assertTrue(self.auth.set_cap(self.id, "thermal", False))
+        self.assertFalse(self.auth.has_cap(self.id, "thermal"))
 
     def test_unknown_capability_and_device(self):
         with self.assertRaises(ValueError):
