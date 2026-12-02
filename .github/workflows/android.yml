@@ -85,7 +85,8 @@ jobs:
           version="$("$ANDROID_HOME/build-tools/35.0.0/aapt2" dump badging apk/release/*.apk | sed -n "s/.*versionName='\\([^']*\\)'.*/\\1/p" | head -1)"
           echo "tag=$tag apk=$version"
           test "$version" = "$tag"
-          sha256sum apk/release/*.apk bundle/release/*.aab > SHA256SUMS.txt
+          (cd apk/release && sha256sum *.apk) > SHA256SUMS.txt
+          (cd bundle/release && sha256sum *.aab) >> SHA256SUMS.txt
           cat SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
