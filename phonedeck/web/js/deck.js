@@ -30,6 +30,52 @@ let lastActiveKey = "";
 const FOCUS_CLASS = "deck-focus";
 const isFocus = () => document.body.classList.contains(FOCUS_CLASS);
 
+/* ---------- layout: choose the column count that makes the keys fill the screen ---------- */
+let fitFrame = 0;
+function fitGrid() {
+  const grid = root?.querySelector(".grid");
+  if (!grid || !grid.querySelector(".tile")) return;
+  const rect = grid.getBoundingClientRect();
+  if (rect.width < 80 || rect.height < 80) return;
+  const gap = parseFloat(getComputedStyle(grid).columnGap) || 8;
+  const count = grid.querySelectorAll(".tile").length;
+  const landscape = window.matchMedia("(orientation: landscape)").matches;
+  let cols;
+  if (isFocus() && landscape && rect.width >= 640) {
+    cols = 8;                                   // the documented landscape key matrix
+  } else {
+    const byWidth = Math.max(2, Math.floor((rect.width + gap) / (64 + gap)));
+    const ideal = Math.round(Math.sqrt(count * rect.width / Math.max(1, rect.height)));
+    cols = Math.max(2, Math.min(8, byWidth, ideal));
+  }
+  const rows = Math.ceil(count / cols);
+  const minRow = 64;
+  const maxRow = 200;
+  const rowH = (rect.height - (rows - 1) * gap) / rows;
+  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
+  grid.dataset.cols = String(cols);
+  if (rowH < minRow) {
+    grid.dataset.fit = "scroll";
+    grid.style.gridTemplateRows = "";
+    grid.style.gridAutoRows = `${minRow}px`;
+    grid.style.alignContent = "start";
+  } else if (rowH > maxRow) {
+    grid.dataset.fit = "fill";
+    grid.style.gridTemplateRows = `repeat(${rows}, ${maxRow}px)`;
+    grid.style.gridAutoRows = "";
+    grid.style.alignContent = "center";
+  } else {
+    grid.dataset.fit = "fill";
+    grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
+    grid.style.gridAutoRows = "";
+    grid.style.alignContent = "stretch";
+  }
+}
+function scheduleFit() {
+  if (fitFrame) return;
+  fitFrame = requestAnimationFrame(() => { fitFrame = 0; fitGrid(); });
+}
+
 function exitFocus() {
   if (!isFocus()) return;
   document.body.classList.remove(FOCUS_CLASS);
@@ -38,6 +84,7 @@ function exitFocus() {
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
   } catch { /* already out of fullscreen */ }
   render();
+  scheduleFit();
 }
 
 async function enterFocus() {
@@ -49,6 +96,7 @@ async function enterFocus() {
     }
   } catch { /* the focus layout still works without fullscreen */ }
   try { await screen.orientation?.lock?.("landscape"); } catch { /* iOS or a rotation lock */ }
+  scheduleFit();
   if (window.matchMedia("(orientation: portrait)").matches) {
     toast("Rotate your phone sideways for the full 8-column deck");
   }
@@ -468,10 +516,15 @@ function render() {
     h("div", { class: "grid" + (editing ? " editing" : "") }, tiles),
   ].filter(Boolean));
   syncDisabled(root);
+  scheduleFit();
 }
 
 export function initDeck() {
   render();
+  window.addEventListener("resize", scheduleFit, { passive: true });
+  window.addEventListener("orientationchange", scheduleFit, { passive: true });
+  document.addEventListener("fullscreenchange", scheduleFit);
+  if (window.ResizeObserver && root) new ResizeObserver(scheduleFit).observe(root);
   bus.on("ready", () => { lastActiveKey = ""; render(); });
   bus.on("config", () => {
     lastActiveKey = "";
@@ -480,6 +533,6 @@ export function initDeck() {
     followActiveWindow();
   });
   bus.on("state", followActiveWindow);
-  bus.on("screen", (name) => { if (name !== "deck") exitFocus(); });
+  bus.on("screen", (name) => { if (name !== "deck") exitFocus(); else scheduleFit(); });
   bus.on("unpaired", () => { if (isFocus()) exitFocus(); else render(); });
 }

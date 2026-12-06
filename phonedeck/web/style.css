@@ -95,6 +95,9 @@ code { background: var(--surface-3); padding: 2px 7px; border-radius: 8px; font-
 .nav button[aria-current="page"] { color: var(--accent); }
 .nav button[aria-current="page"] .ic { background: color-mix(in srgb, var(--accent) 16%, transparent); border-radius: 12px; width: 52px; height: 28px; padding: 2px 14px; box-sizing: border-box; }
 
+/* Inside the Android shell the native toolbar already shows the laptop, so the web header is redundant. */
+html.native-app .topbar { display: none; }
+
 /* ---------- building blocks ---------- */
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-card); padding: 16px; box-shadow: var(--shadow); }
 .sec { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
@@ -532,6 +535,14 @@ body.party-open { overflow: hidden; }
 
 /* ---------- Deck as a product: dense keys, page rail, touch strip ---------- */
 #screen-deck > * + * { margin-top: 0; }
+/* The deck owns the screen: fixed chrome, and the key matrix takes every remaining pixel. */
+#screen-deck:not([hidden]) { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+#screen-deck .deck-head,
+#screen-deck .page-rail,
+#screen-deck .deck-strip,
+#screen-deck .deck-editbar { flex: none; }
+#screen-deck .grid { flex: 1 1 auto; min-height: 0; align-content: stretch; overflow-y: auto; overscroll-behavior: contain; }
+#screen-deck .grid[data-fit="fill"] .tile { aspect-ratio: auto; }
 .deck-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin: 0 0 10px; }
 .deck-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .deck-title { min-width: 0; }
@@ -616,9 +627,9 @@ body.deck-focus .page-rail button { flex: none; min-height: 30px; padding: 4px 1
 body.deck-focus .deck-editbar { order: 1; flex: none; margin: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 body.deck-focus .deck-editbar::-webkit-scrollbar { display: none; }
 body.deck-focus .grid {
-  order: 2; flex: 1; min-height: 0; overflow-y: auto; align-content: start; overscroll-behavior: contain;
-  grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(3, minmax(62px, 1fr));
-  grid-auto-rows: minmax(62px, 1fr); gap: 6px;
+  order: 2; flex: 1; min-height: 0; overflow-y: auto; align-content: stretch; overscroll-behavior: contain;
+  grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: none;
+  grid-auto-rows: minmax(0, 1fr); gap: 6px;
 }
 body.deck-focus .grid .tile { aspect-ratio: auto; height: 100%; min-height: 0; padding: 4px 3px; border-radius: 12px; }
 body.deck-focus .grid .ico-chip { width: clamp(22px, 3.2vw, 34px); height: clamp(22px, 3.2vw, 34px);

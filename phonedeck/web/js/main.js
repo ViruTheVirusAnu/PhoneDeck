@@ -130,6 +130,9 @@ if (pairCode) {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) conn.ensureConnected(); });
 window.addEventListener("online", () => conn.ensureConnected());
 
+/* The Android shell supplies its own toolbar; skip the duplicate web header there. */
+if (typeof window.PhoneDeckNative !== "undefined") document.documentElement.classList.add("native-app");
+
 applyTheme();
 initSheets();
 for (const init of [initDashboard, initDeck, initApps, initTools, initSettings]) init();

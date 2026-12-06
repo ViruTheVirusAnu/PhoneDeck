@@ -388,6 +388,9 @@ esac
             page.wait_for_selector("#screen-deck button:has-text('Edit deck')", timeout=5000)
             deck_shot = Path(tempfile.gettempdir()) / "phonedeck-deck.png"
             page.screenshot(path=str(deck_shot))
+            cols = page.locator("#screen-deck .grid").evaluate(
+                "el => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length")
+            assert cols == 3, f"expected 3 portrait columns, got {cols}"
 
             # Landscape focus: the deck takes over the phone as an 8-column key matrix.
             page.set_viewport_size({"width": 844, "height": 390})

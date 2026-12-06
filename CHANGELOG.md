@@ -4,6 +4,14 @@ All notable changes to PhoneDeck will be documented here.
 
 ## [Unreleased]
 
+### Changed
+- **The Deck fills the phone.** The key matrix is now sized from the real viewport instead of a fixed
+  4-column grid: portrait pages use 3 columns (a 15-key, Stream Deck-shaped page) and the landscape
+  focus deck keeps its 8 columns, with rows stretched to the available height. Sparse pages get larger
+  keys; pages with many keys scroll instead of leaving dead space.
+- Inside the Android app the duplicate web header is hidden, because the native toolbar already shows
+  the laptop name and the menu. The web header still appears when the UI is opened in a browser.
+
 ## [2.7.0] - 2026-12-01
 
 ### Added
