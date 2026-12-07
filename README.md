@@ -7,6 +7,19 @@ volume, output device, app mixer and scenes) and safe HP fan Auto/Max control on
 Apps/Commands manager, device capabilities, discovered apps, command templates, soundboard, macros, backups and
 clipboard bridge. Everything stays on your LAN.
 
+## Screenshots
+
+Captured by the browser smoke suite with fake telemetry and audio. Phone shots use a 390×844 viewport; the focus
+deck is landscape and the Audio card is a close-up.
+
+| Dashboard | Deck | Landscape focus |
+|:---:|:---:|:---:|
+| ![Dashboard](docs/screenshots/dashboard.png) | ![Deck](docs/screenshots/deck.png) | ![Landscape focus deck](docs/screenshots/deck-focus.png) |
+
+| Audio Control Center | Live graphs | Party mode |
+|:---:|:---:|:---:|
+| ![Audio Control Center](docs/screenshots/audio.png) | ![Live graphs](docs/screenshots/graphs.png) | ![Party mode](docs/screenshots/party.png) |
+
 ## How it fits together
 
 ```
@@ -129,6 +142,8 @@ already-connected phone; there is no need to re-pair.
   whatever the laptop is playing (Bars or Glow). It listens to the laptop's own output monitor, never the
   microphone, and stops when you close it.
 * **Port:** change `server.port` in `config.json` and restart. Each save keeps the last 5 backups.
+* **Laptop name:** run `systemctl --user edit phonedeck`, add `Environment=PHONEDECK_HOST_NAME=Studio-PC` under
+  `[Service]`, then restart the service. It defaults to the machine hostname.
 * **Preferred player:** `media.preferred_player` (default `spotify`; others are used when it is not running).
 
 ## Security model
@@ -181,11 +196,18 @@ Check which one is active: `systemctl is-active ufw firewalld`
 
 ## Tests and development
 
-* `python3 -m unittest discover -s tests -v` — no network needed (301 tests).
+* `python3 -m unittest discover -s tests -v` — no network needed (302 tests).
 * `bash scripts/test_install.sh` — installer rollback self-test with fake `systemctl`.
 * Browser smoke test: `python3 tests/browser/smoke_ui.py` (needs `pip install -r requirements-dev.txt` and
   `playwright install chromium`). The older `tests/browser/ui_suite.py` files target the pre-2.4 UI and are legacy.
+* GitHub Actions runs ruff, the full suite on Python 3.10–3.14, the installer test and the browser smoke test on
+  every push; the browser job keeps its screenshots as a build artifact.
 * See `TESTING.md`, `ARCHITECTURE.md`, `SECURITY.md` and `DEVELOPMENT.md` for details.
+
+## Contributing
+
+Bug reports and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`SECURITY.md`](SECURITY.md)
+first: the execution, capability and LAN-only invariants are not optional.
 
 ## License
 

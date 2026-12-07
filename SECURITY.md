@@ -107,3 +107,19 @@ When adding features, refactoring, or generating code for PhoneDeck, **all futur
 For users seeking maximum security:
 - **Encrypted Transport**: For remote access outside trusted home networks, use an encrypted overlay mesh like **Tailscale** or **WireGuard** rather than port-forwarding.
 - **Firewall Isolation**: Ensure your local firewall (e.g. `ufw` or `firewalld`) permits traffic on port `8765` only from known LAN subnets (`192.168.0.0/16` or `10.0.0.0/8`).
+
+---
+
+## 5. Reporting a Vulnerability
+
+Please do **not** open a public issue for a security problem. Use GitHub's private vulnerability reporting:
+
+<https://github.com/ViruTheVirusAnu/PhoneDeck/security/advisories/new>
+
+Include the affected version, the environment, a minimal reproduction, and the impact you believe is possible.
+Remove pairing tokens, device files, usernames and internal addresses from logs. If private reporting is unavailable,
+contact the maintainer through the GitHub profile linked from the repository.
+
+PhoneDeck is a LAN-only hobby project maintained on a best-effort basis. There is no bounty program, but valid
+reports are acknowledged and fixed as quickly as possible. Please give the maintainer a reasonable chance to ship a
+fix before publishing details.

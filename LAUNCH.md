@@ -1,7 +1,7 @@
 # Public Launch Checklist
 
-This is the shortest path from the current private repository to a real, installable PhoneDeck app. Nothing here
-has to be done in one day, and nothing should be committed or pushed until you choose to.
+This checklist records the path from a private repository to a real, installable PhoneDeck app. The repository and
+`android-v0.1.0` are already public; the remaining work is listed at the bottom.
 
 ## 1. License (decided: MIT)
 
@@ -18,7 +18,7 @@ or GPL-3.0 (copyleft) would also work but are not required.
    `git grep`).
 2. Commit the 2.4–2.7 work in logical pieces (service, web UI, tests, docs, Android, CI).
 3. Merge to `main` and make the repository public.
-4. Enable Issues and add the issue/PR templates if you want them.
+4. Enable Issues. The bug/feature forms and pull request template are included in `.github/`.
 
 ## 3. Create the Android signing key (once)
 
@@ -87,9 +87,18 @@ git push origin android-v0.1.0
 - Keep the `Unreleased` changelog section current.
 - Document support tiers: supported (CachyOS/Arch + KDE Wayland), works with caveats, experimental.
 
-## Current blockers before a public launch
+## Remaining launch work
 
-- Git history: the 2.4–2.7 work is still uncommitted on `feature/v2.3`.
-- One real install test on the laptop and phone.
-- No QR pairing, LAN discovery, or demo mode yet (not blockers for Obtainium, but they are for a polished store
-  listing).
+The repository is public and `android-v0.1.0` is published. Before calling the launch finished:
+
+- Confirm the new deck layout on the phone in portrait and landscape, then cut the pending `v2.8.0` server release
+  (web-only; no new APK is needed).
+- Install the signed `android-v0.1.0` APK on a real phone and complete the checklist in step 4. The debug APK has
+  been confirmed; the release build and the new deck have not.
+- Back up `~/phonedeck-release.jks`, `~/phonedeck-release-credentials.txt` and `~/phonedeck-release.jks.b64` offline.
+  Losing the keystore permanently blocks in-place Android updates.
+- Request an IzzyOnDroid listing (step 7) once the signed release is verified on-device.
+- No QR pairing, LAN discovery, or demo mode yet. These are not blockers for Obtainium, but they are for a polished
+  store listing.
+- Refresh the README screenshots when the deck UI changes; they are captured from the fake-data smoke run and can be
+  updated with the `phonedeck-ui-screenshots` CI artifact.

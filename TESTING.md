@@ -11,7 +11,7 @@ From the project root:
 python3 -m unittest discover -s tests -v
 ```
 
-Expected: **301 tests, OK**. To run a single file directly, use `python3 -m unittest tests.test_hardening -v`.
+Expected: **302 tests, OK**. To run a single file directly, use `python3 -m unittest tests.test_hardening -v`.
 
 What is covered:
 
@@ -29,10 +29,15 @@ What is covered:
 | Audio output parsing/validation and the narrow `wpctl set-default` path | `test_outputs.py` |
 | Frontend module/wiring guardrails | `test_stage1_navigation.py` |
 | Android shell manifest, Keystore bridge and CI wiring | `test_android_shell.py` |
+| Package, pyproject and changelog versions agree | `test_release_metadata.py` |
+
+CI also runs `ruff check phonedeck tests scripts` on every push. The configured rules only cover syntax errors,
+undefined names and dead imports; the project is not auto-formatted.
 
 The Android APK itself is built in CI (`.github/workflows/android.yml`) with JDK 17 and Android SDK 35. That
-workflow runs on `android/**` changes and publishes a signed APK, AAB and `SHA256SUMS.txt` on `v*` tags. Local
-APK builds are optional and need the Android SDK; see `android/README.md`.
+workflow runs `assembleDebug` and `lintDebug` on `android/**` changes and publishes a signed APK, AAB and
+`SHA256SUMS.txt` on `android-v*` tags. Local APK builds are optional and need the Android SDK; see
+`android/README.md`.
 
 ## 2. Installer self-test
 
@@ -42,7 +47,7 @@ bash scripts/test_install.sh
 
 It uses a fake `systemctl` to verify install, upgrade and rollback into a temporary `HOME`. No real service is touched.
 
-## 3. Browser smoke test (optional)
+## 3. Browser smoke test (CI and local)
 
 `tests/browser/smoke_ui.py` starts a temporary server with a throwaway config, pairs a device, grants `manage`,
 `input` and `thermal`, and drives Chromium through all five screens (including Tools, fan Auto/Max, audio output
@@ -50,6 +55,10 @@ switching, the Dashboard mixer/scenes, multi-action buttons and Party mode). It 
 PipeWire state, so it never touches real fans or audio. It also long-press drags a deck button, builds and runs a
 two-step multi-action button, checks that a real icon decodes, and verifies there are no browser errors. It is not
 part of `unittest discover`.
+
+CI runs this test on every push with Python 3.14 and keeps `/tmp/phonedeck-*.png` as the
+`phonedeck-ui-screenshots` artifact. The README screenshots are taken from the same fake-data run, so they never
+contain a real laptop name, telemetry, app list or audio state.
 
 ```bash
 python3 -m pip install -r requirements-dev.txt

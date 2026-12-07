@@ -4,6 +4,17 @@ All notable changes to PhoneDeck will be documented here.
 
 ## [Unreleased]
 
+### Added
+- README screenshots for the Dashboard, Deck, landscape focus deck, Audio Control Center, live graphs and Party
+  mode. They are captured from the fake-data browser smoke run, so no real telemetry, app list or audio state is
+  published.
+- Server release workflow for `v*` tags. It verifies the tag against `pyproject.toml`, `phonedeck.__version__` and
+  `CHANGELOG.md`, builds a source archive, writes `SHA256SUMS.txt`, and publishes both to the GitHub Release.
+- CI now runs the browser smoke test on every push and keeps its screenshots as an artifact, adds Python 3.14 to
+  the unit matrix, and runs a ruff check for syntax errors, undefined names and dead imports.
+- Contributor guide, issue forms and pull request template; Dependabot watches GitHub Actions, pip and Gradle.
+- `PHONEDECK_HOST_NAME` overrides the laptop name shown on the phone. It defaults to the machine hostname.
+
 ### Changed
 - **The Deck fills the phone.** The key matrix is now sized from the real viewport instead of a fixed
   4-column grid: portrait pages use 3 columns (a 15-key, Stream Deck-shaped page) and the landscape
@@ -11,6 +22,10 @@ All notable changes to PhoneDeck will be documented here.
   keys; pages with many keys scroll instead of leaving dead space.
 - Inside the Android app the duplicate web header is hidden, because the native toolbar already shows
   the laptop name and the menu. The web header still appears when the UI is opened in a browser.
+- GitHub Actions now use the Node 24 releases instead of the deprecated Node 20 ones. Gradle setup stays on the
+  last fully MIT-licensed major, and Android debug builds also run `lintDebug`.
+- Testing and launch docs now match the public repository: exact test command, `android-v*` release tags, the
+  browser job and the remaining on-device verification work.
 
 ## [2.7.0] - 2026-12-01
 

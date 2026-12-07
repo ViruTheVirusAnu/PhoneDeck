@@ -1,0 +1,57 @@
+name: Bug report
+description: Report a reproducible problem with the service, web UI or Android app
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Do not paste pairing tokens, device files or other secrets.**
+        Security vulnerabilities belong in the private advisory link, not here.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the actual behaviour and any error message.
+      placeholder: The Deck screen stays empty after pairing...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the shortest sequence that reliably shows the problem.
+      placeholder: |
+        1. Run `phonedeck pair`
+        2. Open the address on the phone
+        3. Tap ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PhoneDeck version
+      description: The Settings screen, the release tag, or `phonedeck doctor`.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Distro and desktop (for example CachyOS, KDE Plasma 6, Wayland), phone model, Android version and browser/app version.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: "`journalctl --user -u phonedeck -n 40` and any browser console output. Remove addresses and tokens if needed."
+      render: shell
+    validations:
+      required: false
