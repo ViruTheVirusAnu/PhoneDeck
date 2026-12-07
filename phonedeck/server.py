@@ -3,6 +3,7 @@ import asyncio
 import ipaddress
 import logging
 import mimetypes
+import os
 import socket
 import time
 from pathlib import Path
@@ -65,7 +66,8 @@ async def devices_changed(*_):
 
 services = Services(auth=auth, connections=connections, hub=hub, registry=REGISTRY,
                     get_config=lambda: state["cfg"], public_view=cfgmod.public_view,
-                    host_name=socket.gethostname(), version=__version__, on_presence=devices_changed)
+                    host_name=os.environ.get("PHONEDECK_HOST_NAME") or socket.gethostname(),
+                    version=__version__, on_presence=devices_changed)
 
 
 # ---------- network guard ----------

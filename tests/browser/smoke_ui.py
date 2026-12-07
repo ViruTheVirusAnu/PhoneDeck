@@ -161,6 +161,7 @@ esac
         (bin_dir / name).chmod(0o755)
     env = {**os.environ, "XDG_CONFIG_HOME": tmp.name, "PHONEDECK_HOST": "127.0.0.1",
            "PHONEDECK_PORT": str(PORT), "PHONEDECK_LOG_LEVEL": "ERROR",
+           "PHONEDECK_HOST_NAME": "Studio-PC",
            "PHONEDECK_FAKE_PW": str(pw_state),
            "PHONEDECK_FAKE_DEFAULT": str(default_sink),
            "PHONEDECK_FAN_HELPER": str(bin_dir / "phonedeck-fan"),
@@ -200,6 +201,7 @@ esac
             page.on("pageerror", lambda e: errors.append(f"pageerror:{e}"))
             page.goto(BASE, wait_until="networkidle")
             page.wait_for_selector("#screen-dashboard:not([hidden])", timeout=10000)
+            page.wait_for_selector("#screen-dashboard >> text=Studio-PC", timeout=10000)
 
             assert page.locator("#nav button").count() == 5, "expected five nav buttons"
             for name, marker in [("dashboard", "System telemetry"), ("deck", "Deck"),
@@ -220,7 +222,8 @@ esac
             for stat in ("cpu", "ram", "disk", "net", "uptime"):
                 assert page.locator(f"#screen-dashboard .sys-monitor [data-stat={stat}]").count() == 1, stat
             dashboard_shot = Path(tempfile.gettempdir()) / "phonedeck-dashboard.png"
-            page.locator("#screen-dashboard .sys-monitor").screenshot(path=str(dashboard_shot))
+            page.evaluate("window.scrollTo(0, 0)")
+            page.screenshot(path=str(dashboard_shot))
 
             # Fan boost: the fake HP controller starts in Auto; Max and Auto must both
             # reach the helper and be confirmed by a fresh sysfs read.
@@ -273,6 +276,7 @@ esac
             assert page.locator("#sheet .graph-card").count() >= 4, "expected live graph cards"
             assert page.locator("#sheet .graph-card").first.inner_text().startswith("CPU")
             assert page.locator("#sheet .graph-card canvas.spark").first.evaluate("(el) => el.width > 0")
+            page.wait_for_selector("#toast.show", state="hidden", timeout=5000)
             graphs_shot = Path(tempfile.gettempdir()) / "phonedeck-graphs.png"
             page.screenshot(path=str(graphs_shot))
             page.click("#sheet button:has-text('Close')")
