@@ -33,7 +33,7 @@ jobs:
           version="${GITHUB_REF_NAME#v}"
           mkdir -p dist
           git archive --format=tar.gz --prefix="phonedeck-$version/" \
-            -o "dist/phonedeck-$version.tar.gz" "$GITHUB_SHA"
+            -o "dist/phonedeck-$version.tar.gz" "$GITHUB_REF_NAME"
           tar -tzf "dist/phonedeck-$version.tar.gz" | grep -q "phonedeck-$version/phonedeck/server.py"
           (cd dist && sha256sum phonedeck-*.tar.gz > SHA256SUMS.txt)
           cat dist/SHA256SUMS.txt
