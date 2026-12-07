@@ -9,7 +9,6 @@ Verifies:
 6. Device management capabilities and least-privilege contracts.
 """
 
-import json
 import re
 import tempfile
 import unittest

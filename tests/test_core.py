@@ -2,7 +2,6 @@
 Run:  python3 -m unittest discover -s tests -v
 """
 import json
-import os
 import sys
 import tempfile
 import time

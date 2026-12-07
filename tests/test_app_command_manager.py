@@ -15,9 +15,7 @@ Tests:
 """
 import asyncio
 import copy
-import importlib
 import json
-import os
 import stat
 import sys
 import tempfile
@@ -26,7 +24,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from tests.test_server_glue import GlueBase, body_of, FakeRequest, FakeStarletteWS  # noqa: E402
+from tests.test_server_glue import GlueBase, body_of, FakeRequest  # noqa: E402
 from phonedeck import config as cfgmod  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 

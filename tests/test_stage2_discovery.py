@@ -14,9 +14,6 @@ Tests:
 6. Execution security: verified argument lists, zero shell=True.
 """
 
-import asyncio
-import json
-import os
 import shutil
 import sys
 import tempfile

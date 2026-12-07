@@ -1,7 +1,6 @@
 """Tests for the V2.4 icon engine: theme resolution, safe serving and public views."""
 
 import copy
-import re
 import sys
 import tempfile
 import unittest

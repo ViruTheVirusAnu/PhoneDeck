@@ -4,7 +4,7 @@ Kept for reference only: the selectors and fake route table predate the five-scr
 check is `tests/browser/smoke_ui.py`. Set PHONEDECK_RUN_LEGACY_UI=1 to run this file anyway.
 """
 """Real frontend  <->  real backend protocol code. Only the HTTP/WebSocket transport is a tiny stdlib stand-in."""
-import asyncio, base64, hashlib, json, os, socket, stat, struct, sys, tempfile, threading
+import asyncio, base64, hashlib, json, os, socket, struct, sys, tempfile, threading
 from pathlib import Path
 
 if os.environ.get("PHONEDECK_RUN_LEGACY_UI") != "1":
@@ -101,7 +101,7 @@ async def handle(r, w):
 
 loop = asyncio.new_event_loop()
 def run_loop():
-    asyncio.set_event_loop(loop); s = loop.run_until_complete(asyncio.start_server(handle, "127.0.0.1", 8795)); loop.run_forever()
+    asyncio.set_event_loop(loop); loop.run_until_complete(asyncio.start_server(handle, "127.0.0.1", 8795)); loop.run_forever()
 threading.Thread(target=run_loop, daemon=True).start()
 call = lambda coro: asyncio.run_coroutine_threadsafe(coro, loop).result(5)
 LOCAL = {"x-phonedeck-cli": "1"}

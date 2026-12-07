@@ -1,2 +1,3 @@
 -r requirements.lock
 playwright==1.65.0
+ruff==0.17.6

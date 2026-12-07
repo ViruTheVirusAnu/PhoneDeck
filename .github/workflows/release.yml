@@ -1,0 +1,47 @@
+name: Server release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Verify the tag matches the declared version
+        run: |
+          version="$(python -c 'import phonedeck; print(phonedeck.__version__)')"
+          declared="$(python -c 'import tomllib, pathlib; print(tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"])')"
+          tag="${GITHUB_REF_NAME#v}"
+          echo "tag=$tag package=$version pyproject=$declared"
+          test "$version" = "$tag"
+          test "$declared" = "$tag"
+          grep -q "^## \[$version\]" CHANGELOG.md
+
+      - name: Build the source archive and checksums
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          git archive --format=tar.gz --prefix="phonedeck-$version/" \
+            -o "dist/phonedeck-$version.tar.gz" "$GITHUB_SHA"
+          tar -tzf "dist/phonedeck-$version.tar.gz" | grep -q "phonedeck-$version/phonedeck/server.py"
+          (cd dist && sha256sum phonedeck-*.tar.gz > SHA256SUMS.txt)
+          cat dist/SHA256SUMS.txt
+
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            dist/phonedeck-*.tar.gz
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true
+          generate_release_notes: true
