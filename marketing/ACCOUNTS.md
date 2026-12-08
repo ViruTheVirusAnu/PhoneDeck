@@ -23,26 +23,36 @@ link. Warm up first, or use your existing personal account where the rules allow
 
 ## 2. Handles to claim
 
-Check availability in this order. If the exact handle is taken, use `phonedeck_app`, then `getphonedeck`, then
-`phonedeckhq`. Keep the same fallback everywhere so people can find you.
+The exact `@phonedeck` handle is already taken on Instagram, X and YouTube by an existing company/account, so use
+`@phonedeck_app` everywhere. Bluesky handles cannot contain underscores, so it uses `phonedeck-app.bsky.social`.
+Keep the same name everywhere so people can find you.
 
 | Platform | Handle to try | Profile image | Banner |
 |---|---|---|---|
-| Instagram | `@phonedeck` | `social/avatar-1024.png` | `social/square-1080.png` (post) |
+| Instagram | `@phonedeck_app` | `social/avatar-1024.png` | `social/square-1080.png` (post) |
 | Threads | same as Instagram | `social/avatar-1024.png` | — |
-| X / Twitter | `@phonedeck` | `social/avatar-1024.png` | `banners/x-header-1500x500.png` |
-| Bluesky | `phonedeck.bsky.social` | `social/avatar-1024.png` | `banners/x-header-1500x500.png` |
-| Mastodon | `@phonedeck@fosstodon.org` | `social/avatar-1024.png` | `banners/x-header-1500x500.png` |
-| YouTube | `@phonedeck` | `social/avatar-1024.png` | `banners/youtube-1280x720.png` (temporary) |
-| TikTok | `@phonedeck` | `social/avatar-1024.png` | — |
+| X / Twitter | `@phonedeck_app` | `social/avatar-1024.png` | `banners/x-header-1500x500.png` |
+| Bluesky | `phonedeck-app.bsky.social` | `social/avatar-1024.png` | `banners/x-header-1500x500.png` |
+| Mastodon | `@phonedeck_app@fosstodon.org` | `social/avatar-1024.png` | `banners/x-header-1500x500.png` |
+| YouTube | `@phonedeck_app` | `social/avatar-1024.png` | `banners/youtube-1280x720.png` (temporary) |
+| TikTok | `@phonedeck_app` | `social/avatar-1024.png` | — |
 | Reddit | existing personal account | — | `social/reddit-banner-1920x384.png` |
-| Lemmy | `phonedeck@lemmy.world` | `social/avatar-1024.png` | — |
+| Lemmy | `phonedeck_app@lemmy.world` | `social/avatar-1024.png` | — |
 | GitHub | existing `ViruTheVirusAnu` | `social/avatar-1024.png` | `banners/hero-1280x640.png` (social preview) |
 
 Notes:
 
+- **Name check:** there is already a company called **Phonedeck** (enterprise mobility: mobile/video calls for
+  Salesforce and Oracle) using `@phonedeck` on X, plus an Instagram account called "Phone Deck". The markets are
+  different, but the names are identical and both are software. Before paid promotion or a store listing, search
+  USPTO TESS, EUIPO and UKIPO for "Phonedeck"/"PhoneDeck" in classes 9 and 42, and ask a trademark attorney if you
+  plan to sell anything. Keep the project non-commercial and descriptive ("PhoneDeck for Linux") for now. This is not
+  legal advice.
 - **Instagram** also creates a Threads account. Do both in one pass.
 - **Bluesky** lets you set a custom domain later (`phonedeck.dev`) if you buy one. Not needed for launch.
+- **Handle check (2026-12-08):** `@phonedeck` is taken on Instagram, X and YouTube; `phonedeck_app` is free on all
+  four. `phonedeck-app.bsky.social` and `@phonedeck_app@fosstodon.org` are free. Re-check before signing up; handles
+  can be claimed at any time.
 - **Mastodon** instance choice matters: `fosstodon.org` is FOSS-focused and has a good Linux audience. `hachyderm.io`
   is another option. Read the instance rules before posting.
 - **YouTube** needs a channel before you can upload; the banner should be 2560×1440 with the safe area in the middle.

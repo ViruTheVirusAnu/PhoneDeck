@@ -152,6 +152,7 @@ Keep a simple sheet. Weekly is enough.
 | Reddit removes the post as self-promo | Warm up the account, read the rules, post as a text post, link in comments |
 | "This is just KDE Connect" | Explain the dedicated-deck use case; don't attack KDE Connect |
 | "Stream Deck trademark" | Use "Stream Deck-style" descriptively; never in the name or logo |
+| Existing company named Phonedeck | Check USPTO/EUIPO/UKIPO classes 9 and 42 before paid promotion; keep the project non-commercial; rename if a mark exists |
 | Install friction kills conversions | Demo video shows the full path; add QR pairing and a demo mode next |
 | Beta bugs hit front page | Test the release APK and the laptop installer before launch; have a rollback path |
 | Security questions | Link `SECURITY.md`; explain capabilities and fixed descriptors plainly |
