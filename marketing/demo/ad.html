@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PhoneDeck — vertical demo</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    width: 1080px; height: 1920px; margin: 0; overflow: hidden;
+    background: #05080f; color: #e9eef5;
+    font-family: "Noto Sans", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage {
+    position: absolute; inset: 0; overflow: hidden;
+    background:
+      radial-gradient(780px 700px at 88% 6%, rgba(98, 168, 255, .18), transparent 68%),
+      radial-gradient(680px 620px at 4% 94%, rgba(82, 197, 138, .10), transparent 66%),
+      linear-gradient(158deg, #0b111c 0%, #05080f 54%, #070c15 100%);
+  }
+  #stage::before {
+    content: ""; position: absolute; inset: 0;
+    background-image: radial-gradient(rgba(140, 170, 210, .11) 1px, transparent 1px);
+    background-size: 34px 34px;
+    mask-image: radial-gradient(ellipse at 50% 38%, black 0%, transparent 72%);
+    -webkit-mask-image: radial-gradient(ellipse at 50% 38%, black 0%, transparent 72%);
+    opacity: .55;
+  }
+  .orb { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; }
+  .orb.a {
+    width: 560px; height: 560px; top: -180px; right: -160px;
+    background: rgba(53, 120, 255, .26);
+    animation: drift 16s ease-in-out infinite alternate;
+  }
+  .orb.b {
+    width: 520px; height: 520px; bottom: -200px; left: -180px;
+    background: rgba(40, 200, 160, .14);
+    animation: drift 20s ease-in-out infinite alternate-reverse;
+  }
+  @keyframes drift {
+    to { transform: translate3d(46px, 34px, 0) scale(1.08); }
+  }
+
+  header {
+    position: absolute; z-index: 6; top: 46px; left: 0; right: 0;
+    display: flex; flex-direction: column; align-items: center; gap: 9px;
+  }
+  .brand { display: flex; align-items: center; gap: 17px; }
+  .mark {
+    width: 60px; height: 60px; border-radius: 18px;
+    background: linear-gradient(150deg, #7cb8ff, #3b82f6 62%, #2563eb);
+    color: #06121f; display: grid; place-items: center;
+    box-shadow: 0 10px 30px rgba(59, 130, 246, .35), inset 0 1px 0 rgba(255, 255, 255, .45);
+  }
+  .mark svg { width: 36px; height: 36px; }
+  .name { font-size: 47px; font-weight: 800; letter-spacing: -.025em; }
+  .kicker {
+    color: #7f91a6; font-size: 19px; font-weight: 700;
+    letter-spacing: .155em; text-transform: uppercase;
+  }
+
+  #caption {
+    position: absolute; z-index: 6; top: 188px; left: 74px; right: 74px; height: 126px;
+    display: flex; align-items: center; justify-content: center; text-align: center;
+  }
+  #caption span {
+    max-width: 940px; font-size: 50px; font-weight: 800; line-height: 1.1;
+    letter-spacing: -.025em; color: #f2f6fb;
+    text-shadow: 0 2px 26px rgba(0, 0, 0, .55);
+  }
+  #caption { opacity: 0; transform: translateY(14px); }
+  #caption.show { opacity: 1; transform: none; transition: opacity .34s ease, transform .42s cubic-bezier(.2, .7, .2, 1); }
+
+  #phone {
+    position: absolute; z-index: 4; left: 50%; top: 340px; transform: translateX(-50%);
+    width: 696px; height: 1469px; padding: 16px; border-radius: 66px;
+    background: linear-gradient(155deg, #222d3e 0%, #0a0f17 40%, #131a25 100%);
+    border: 1px solid #2d3a4d;
+    box-shadow:
+      0 60px 140px rgba(0, 0, 0, .72),
+      0 0 0 2px rgba(255, 255, 255, .035),
+      0 0 100px rgba(98, 168, 255, .14);
+  }
+  #phone::after {
+    content: ""; position: absolute; right: -3px; top: 300px; width: 3px; height: 92px;
+    border-radius: 3px; background: #2b3749;
+    box-shadow: 0 126px 0 #2b3749;
+  }
+  #screen {
+    position: relative; width: 664px; height: 1437px; border-radius: 50px;
+    overflow: hidden; background: #070a10; border: 1px solid #000;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .05);
+  }
+  #app-frame {
+    width: 390px; height: 844px; border: 0; display: block;
+    transform: scale(1.70256); transform-origin: 0 0;
+    background: #070a10;
+  }
+
+  footer {
+    position: absolute; z-index: 6; left: 0; right: 0; bottom: 34px;
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+  }
+  footer .url { font-size: 23px; font-weight: 700; color: #8fb6e8; letter-spacing: -.005em; }
+  footer .note { font-size: 17px; font-weight: 600; color: #5d6d80; letter-spacing: .04em; }
+
+  #progress {
+    position: absolute; z-index: 8; left: 0; right: 0; bottom: 0; height: 4px;
+    background: rgba(255, 255, 255, .05);
+  }
+  #progress i {
+    display: block; height: 100%; width: 0;
+    background: linear-gradient(90deg, #3b82f6, #62a8ff 55%, #52c58a);
+  }
+
+  .overlay {
+    position: absolute; inset: 0; z-index: 30;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center;
+  }
+  #intro {
+    background:
+      radial-gradient(860px 720px at 50% 32%, #101a2b 0%, #05080f 68%),
+      linear-gradient(180deg, #070b13, #04070c);
+    transition: opacity .62s ease, visibility .62s;
+  }
+  #intro.gone { opacity: 0; visibility: hidden; }
+  .hero-mark {
+    width: 118px; height: 118px; border-radius: 34px;
+    background: linear-gradient(150deg, #8cc4ff, #3b82f6 60%, #1d4ed8);
+    color: #04101f; display: grid; place-items: center;
+    box-shadow: 0 24px 80px rgba(59, 130, 246, .45), inset 0 2px 0 rgba(255, 255, 255, .5);
+    animation: breathe 4.5s ease-in-out infinite alternate;
+  }
+  .hero-mark svg { width: 70px; height: 70px; }
+  @keyframes breathe {
+    to { transform: translateY(-6px); box-shadow: 0 34px 100px rgba(59, 130, 246, .55), inset 0 2px 0 rgba(255, 255, 255, .5); }
+  }
+  #intro h1 { margin: 34px 0 0; font-size: 104px; font-weight: 800; letter-spacing: -.045em; }
+  #intro p { margin: 18px 0 0; font-size: 41px; font-weight: 650; color: #b9c8da; letter-spacing: -.015em; }
+  .chips { display: flex; gap: 12px; margin-top: 36px; }
+  .chip {
+    padding: 10px 17px; border: 1px solid #263447; border-radius: 999px;
+    font-size: 18px; font-weight: 700; letter-spacing: .1em;
+    color: #8fa3ba; background: rgba(13, 20, 32, .7);
+  }
+
+  #endcard {
+    opacity: 0; visibility: hidden;
+    background:
+      radial-gradient(820px 720px at 50% 34%, #101b2e 0%, #05080f 70%),
+      linear-gradient(180deg, #070b13, #04070c);
+    transition: opacity .55s ease, visibility .55s;
+  }
+  #endcard.show { opacity: 1; visibility: visible; }
+  #endcard h2 { margin: 30px 0 0; font-size: 92px; font-weight: 800; letter-spacing: -.045em; }
+  #endcard .tag { margin-top: 14px; font-size: 40px; font-weight: 650; color: #b9c8da; }
+  #endcard .repo {
+    margin-top: 34px; padding: 16px 26px; border-radius: 14px;
+    border: 1px solid #2a3a50; background: rgba(10, 16, 26, .85);
+    font-size: 28px; font-weight: 700; color: #8fb6e8; letter-spacing: -.01em;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, .35);
+  }
+  #endcard .meta { margin-top: 24px; font-size: 22px; font-weight: 650; color: #7f91a6; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="orb a"></div>
+  <div class="orb b"></div>
+
+  <header>
+    <div class="brand">
+      <span class="mark">
+        <svg viewBox="0 0 108 108" aria-hidden="true">
+          <path fill="currentColor" d="M58,16 L34,58 h15 l-4,34 28,-47 h-16z"/>
+        </svg>
+      </span>
+      <span class="name">PhoneDeck</span>
+    </div>
+    <div class="kicker">Open source · LAN-only · Android + Linux</div>
+  </header>
+
+  <div id="caption"><span>Your PC. In your hand.</span></div>
+
+  <div id="phone">
+    <div id="screen"><iframe id="app-frame" src="__APP_URL__" title="PhoneDeck app"></iframe></div>
+  </div>
+
+  <footer>
+    <div class="url">github.com/ViruTheVirusAnu/PhoneDeck</div>
+    <div class="note">UI PREVIEW · SIMULATED LINUX DESKTOP</div>
+  </footer>
+
+  <div id="progress"><i></i></div>
+
+  <div id="intro" class="overlay">
+    <div class="hero-mark">
+      <svg viewBox="0 0 108 108" aria-hidden="true">
+        <path fill="currentColor" d="M58,16 L34,58 h15 l-4,34 28,-47 h-16z"/>
+      </svg>
+    </div>
+    <h1>PhoneDeck</h1>
+    <p>Your PC. In your hand.</p>
+    <div class="chips">
+      <span class="chip">ANDROID + LINUX</span>
+      <span class="chip">LAN-ONLY</span>
+      <span class="chip">OPEN SOURCE</span>
+    </div>
+  </div>
+
+  <div id="endcard" class="overlay">
+    <div class="hero-mark" style="animation:none">
+      <svg viewBox="0 0 108 108" aria-hidden="true">
+        <path fill="currentColor" d="M58,16 L34,58 h15 l-4,34 28,-47 h-16z"/>
+      </svg>
+    </div>
+    <h2>PhoneDeck</h2>
+    <div class="tag">Your PC. In your hand.</div>
+    <div class="repo">github.com/ViruTheVirusAnu/PhoneDeck</div>
+    <div class="meta">Free · MIT · no cloud · no account</div>
+  </div>
+</div>
+<script>
+  const caption = document.getElementById("caption");
+  const captionText = caption.querySelector("span");
+  const progressBar = document.querySelector("#progress i");
+  let captionTimer = null;
+
+  window.setCaption = (text) => {
+    caption.classList.remove("show");
+    clearTimeout(captionTimer);
+    captionTimer = setTimeout(() => {
+      captionText.textContent = text;
+      caption.classList.add("show");
+    }, 150);
+  };
+  window.hideIntro = () => document.getElementById("intro").classList.add("gone");
+  window.showEnd = () => document.getElementById("endcard").classList.add("show");
+  window.startProgress = (ms) => {
+    progressBar.style.transition = `width ${ms}ms linear`;
+    requestAnimationFrame(() => { progressBar.style.width = "100%"; });
+  };
+</script>
+</body>
+</html>

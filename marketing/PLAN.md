@@ -32,7 +32,9 @@ Linux-only server. The demo video has to show the whole path, not just the deck.
 
 ## Week 1 — proof and assets
 
-- [ ] Record the 45s vertical demo. Shot list in `LAUNCH-COPY.md` (TikTok/Reels section).
+- [ ] Record the final 45s vertical demo on the real phone and laptop. A 35s simulated **UI preview**
+      is at `marketing/demo/phonedeck-demo-1080x1920.mp4` for account setup and dry runs; it is labelled
+      "simulated desktop" and is not launch proof. Shot list in `LAUNCH-COPY.md` (TikTok/Reels section).
 - [ ] Cut a 90s 16:9 version for YouTube and the repo.
 - [ ] Set the GitHub social preview to `marketing/banners/hero-1280x640.png`
       (Settings → General → Social preview).

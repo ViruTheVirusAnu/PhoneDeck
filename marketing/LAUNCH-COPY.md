@@ -354,6 +354,11 @@ Beta — link in bio. #linux #opensource #streamdeck #android"
 
 **Rules:** film the phone and laptop in the same shot; show a real tap causing a real change. No fake UI.
 
+**Preview asset:** `marketing/demo/phonedeck-demo-1080x1920.mp4` is a 35s silent UI preview recorded
+against the fake backend. It is labelled `SIMULATED LINUX DESKTOP` on screen, so it is safe to post as a
+labelled teaser while you set up accounts. For the launch, record the real phone and laptop; replace the
+preview, keep the captions, and use `marketing/demo/poster.jpg` as the cover.
+
 ---
 
 ## YouTube
