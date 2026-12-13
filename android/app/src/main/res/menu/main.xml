@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <menu xmlns:android="http://schemas.android.com/apk/res/android">
     <item
+        android:id="@+id/action_keep_awake"
+        android:checkable="true"
+        android:title="@string/keep_screen_on" />
+    <item
         android:id="@+id/action_reload"
         android:title="@string/reload" />
     <item

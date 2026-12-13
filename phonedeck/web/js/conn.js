@@ -170,6 +170,7 @@ function onMessage(m) {
     retry = 0;
     S.cfg = m.config;
     S.active = null;                                  // the hub sends a fresh value right after ready
+    S.toggles = {};
     S.host = m.host || "";
     S.version = m.version || "";
     S.protocol = m.protocol || 0;
@@ -191,6 +192,7 @@ function onMessage(m) {
     if ("volume" in m) S.vol = m.volume;
     if ("system_stats" in m) S.sys = m.system_stats;
     if ("active_window" in m) S.active = m.active_window;
+    if ("toggles" in m) S.toggles = m.toggles || {};
     bus.emit("state");
   } else if (m.type === "config") { S.cfg = m.config; bus.emit("config"); }          // another phone edited the deck
   else if (m.type === "levels") { S.levels = m; bus.emit("levels", m); }               // Party mode audio bands

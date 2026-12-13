@@ -14,18 +14,41 @@ All notable changes to PhoneDeck will be documented here.
   the unit matrix, and runs a ruff check for syntax errors, undefined names and dead imports.
 - Contributor guide, issue forms and pull request template; Dependabot watches GitHub Actions, pip and Gradle.
 - `PHONEDECK_HOST_NAME` overrides the laptop name shown on the phone. It defaults to the machine hostname.
+- **Deck pages and folder keys.** A page key switches the phone to another page, and a back key returns through
+  the pages you visited (up to 24 steps). Pages can be added, renamed, duplicated, reordered and deleted while
+  editing; deleting a page also removes its buttons and any page shortcuts that pointed to it. Page keys are
+  phone-side navigation only and are refused inside macros and toggles.
+- **Shared two-state toggle keys.** A toggle holds two allowlisted actions, with optional per-state label, icon
+  and colour. The deck starts on state 1; each press runs the other action, and the state changes only after the
+  laptop accepts it. Every connected phone sees the same state. It is kept in memory, so a restart returns every
+  toggle to state 1. Capability checks and "Ask before running" apply to the action that is about to run.
+- **Starter decks and portable deck profiles.** **Deck tools** (the gear beside Focus) offers Essentials, Work
+  and Play starters built only from apps and commands already allowlisted on this laptop. Export writes pages and
+  buttons to JSON and strips server-generated icon URLs; import sends a profile back through the normal layout
+  validation. Apps, commands, devices and pairing tokens are never included or added by a profile.
+- **Adaptive focus grid.** Focus mode now chooses its column count from the key count and the screen aspect
+  instead of always using eight, keeping dead slots to a minimum. For example, 13 keys become 7×2 on a landscape
+  phone and 15 become 5×3. Rows stretch to fill the screen, and sparse portrait pages use larger keys.
+- **Android keep screen on.** The Android overflow menu has a remembered **Keep screen on** switch. While the
+  deck is open it sets `FLAG_KEEP_SCREEN_ON`; pausing the app or returning to the connect screen clears it. No
+  wake-lock permission is added.
+- Deck editor polish: duplicate a button, duplicate a page, and move pages earlier or later.
 
 ### Changed
-- **The Deck fills the phone.** The key matrix is now sized from the real viewport instead of a fixed
-  4-column grid: portrait pages use 3 columns (a 15-key, Stream Deck-shaped page) and the landscape
-  focus deck keeps its 8 columns, with rows stretched to the available height. Sparse pages get larger
-  keys; pages with many keys scroll instead of leaving dead space.
+- **The Deck fills the phone.** The key matrix is sized from the real viewport instead of a fixed 4-column grid:
+  portrait pages typically use 3 columns, and the landscape focus deck picks the column count that leaves the
+  fewest empty slots and best matches the screen. Rows stretch to the available height; pages with too many keys
+  scroll instead of squeezing the keys.
 - Inside the Android app the duplicate web header is hidden, because the native toolbar already shows
   the laptop name and the menu. The web header still appears when the UI is opened in a browser.
 - GitHub Actions now use the Node 24 releases instead of the deprecated Node 20 ones. Gradle setup stays on the
   last fully MIT-licensed major, and Android debug builds also run `lintDebug`.
 - Testing and launch docs now match the public repository: exact test command, `android-v*` release tags, the
   browser job and the remaining on-device verification work.
+
+### Fixed
+- The Deck header keeps its actions reachable on narrow phones. **Deck tools** is now a gear button with an
+  accessible label, and the header can wrap instead of clipping the rightmost button.
 
 ## [2.7.0] - 2026-12-01
 

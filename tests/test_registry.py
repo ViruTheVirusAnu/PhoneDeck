@@ -9,12 +9,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from phonedeck.errors import ActionError          # noqa: E402
 from phonedeck.registry import REGISTRY, ActionRegistry, ActionType  # noqa: E402
 
-CFG = {"apps": [{"id": "firefox", "argv": ["firefox"]}], "commands": [{"id": "lock", "argv": ["x"]}]}
+CFG = {"apps": [{"id": "firefox", "argv": ["firefox"]}], "commands": [{"id": "lock", "argv": ["x"]}],
+       "pages": [{"id": "main", "name": "Main"}, {"id": "apps", "name": "Apps"}]}
 
 
 class RegistryTests(unittest.IsolatedAsyncioTestCase):
     def test_builtin_types_present(self):
-        self.assertEqual(REGISTRY.names(), ["app", "command", "macro", "media", "sound", "volume", "volume_set"])
+        self.assertEqual(REGISTRY.names(), ["app", "command", "macro", "media", "page", "page_back",
+                                            "sound", "toggle", "volume", "volume_set"])
 
     def test_valid_actions_pass_and_are_cleaned(self):
         self.assertEqual(REGISTRY.validate({"type": "media", "value": "next", "junk": 1}, CFG),
@@ -72,6 +74,62 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
         ]}, CFG)
         self.assertEqual([s["delay"] for s in clean["steps"]], [0, 5000])
 
+    def test_page_keys_reference_a_page_in_the_new_layout(self):
+        self.assertEqual(REGISTRY.validate({"type": "page", "value": "apps"}, CFG),
+                         {"type": "page", "value": "apps"})
+        self.assertEqual(REGISTRY.validate({"type": "page", "value": "apps", "junk": 1}, CFG),
+                         {"type": "page", "value": "apps"})
+        self.assertEqual(REGISTRY.validate({"type": "page_back", "value": "ignored"}, CFG),
+                         {"type": "page_back"})
+        for bad in ({"type": "page", "value": "ghost"}, {"type": "page", "value": ""},
+                    {"type": "page", "value": ["apps"]}, {"type": "page"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                REGISTRY.validate(bad, CFG)
+        with self.assertRaises(ValueError):
+            REGISTRY.validate({"type": "page", "value": "apps"}, {"apps": []})
+
+    def test_toggle_has_exactly_two_cleaned_states(self):
+        action = {"type": "toggle", "states": [
+            {"action": {"type": "media", "value": "next"}, "label": " Next ", "icon": " ⏭️ ",
+             "color": " #4de2ff ", "junk": 1},
+            {"action": {"type": "app", "value": "firefox"}},
+        ]}
+        self.assertEqual(REGISTRY.validate(action, CFG, for_button=True), {"type": "toggle", "states": [
+            {"action": {"type": "media", "value": "next"}, "label": "Next", "icon": "⏭️", "color": "#4de2ff"},
+            {"action": {"type": "app", "value": "firefox"}},
+        ]})
+
+    def test_toggle_rejects_bad_shapes_and_button_logic(self):
+        bad = [
+            {"type": "toggle", "states": []},
+            {"type": "toggle", "states": [{"action": {"type": "media", "value": "next"}}]},
+            {"type": "toggle", "states": [{"action": {"type": "media", "value": "next"}}] * 3},
+            {"type": "toggle", "states": "nope"},
+            {"type": "toggle", "states": ["nope", "nope"]},
+            {"type": "toggle", "states": [{}, {"action": {"type": "media", "value": "next"}}]},
+            {"type": "toggle", "states": [
+                {"action": {"type": "page", "value": "apps"}},
+                {"action": {"type": "media", "value": "next"}}]},
+            {"type": "toggle", "states": [
+                {"action": {"type": "toggle", "states": []}},
+                {"action": {"type": "media", "value": "next"}}]},
+            {"type": "toggle", "states": [
+                {"action": {"type": "media", "value": "next"}, "label": "x" * 25},
+                {"action": {"type": "media", "value": "next"}}]},
+            {"type": "toggle", "states": [
+                {"action": {"type": "media", "value": "next"}, "color": "red"},
+                {"action": {"type": "media", "value": "next"}}]},
+            {"type": "toggle", "states": [
+                {"action": {"type": "media", "value": "next"}, "icon": "x" * 17},
+                {"action": {"type": "media", "value": "next"}}]},
+            {"type": "toggle", "states": [
+                {"action": {"type": "media", "value": "next"}, "icon": 3},
+                {"action": {"type": "media", "value": "next"}}]},
+        ]
+        for action in bad:
+            with self.subTest(action=action), self.assertRaises(ValueError):
+                REGISTRY.validate(action, CFG, for_button=True)
+
     def test_macro_rejects_bad_shapes_nested_macros_and_disallowed_steps(self):
         bad = [
             {},
@@ -83,6 +141,9 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
             {"type": "macro", "steps": [{"action": {"type": "shell", "value": "x"}}]},
             {"type": "macro", "steps": [{"action": {"type": "volume_set", "level": 40}}]},
             {"type": "macro", "steps": [{"action": {"type": "app", "value": "evil"}}]},
+            {"type": "macro", "steps": [{"action": {"type": "page", "value": "apps"}}]},
+            {"type": "macro", "steps": [{"action": {"type": "page_back"}}]},
+            {"type": "macro", "steps": [{"action": {"type": "toggle", "states": []}}]},
         ]
         for action in bad:
             with self.assertRaises(ValueError, msg=str(action)):

@@ -55,7 +55,7 @@ have. It runs a small FastAPI service on the laptop and serves a touch UI over t
 
 What works on CachyOS/KDE Wayland:
 
-- 15-key deck with pages, drag-to-reorder and an 8-column landscape focus mode
+- 15-key deck with pages, drag-to-reorder and an adaptive landscape focus mode
 - app launching through an allowlist, multi-action macros, soundboard
 - PipeWire audio: master volume, output switching, per-app mixer and saved scenes
 - live CPU/memory/temperature/network/disk graphs
@@ -87,8 +87,8 @@ KDE-specific bits:
 - user service through systemd, no root except the optional HP fan helper
 - apps are launched through an allowlist, not arbitrary commands
 
-The deck is 15 keys in portrait and 8 columns in landscape focus mode. I'm still tuning the layout on real phones, so
-feedback from KDE users would help.
+The deck is 15 keys in portrait and fills the screen in adaptive landscape focus mode. I'm still tuning the layout on
+real phones, so feedback from KDE users would help.
 
 MIT, beta, LAN-only. https://github.com/ViruTheVirusAnu/PhoneDeck
 
@@ -285,7 +285,7 @@ Beta, MIT. 🧵
 
 The laptop runs a small FastAPI service. The phone opens a touch UI over Wi-Fi.
 
-15 keys, pages, drag-to-reorder, and an 8-column landscape focus mode.
+15 keys, pages, drag-to-reorder, and an adaptive landscape focus mode.
 
 **3/**
 

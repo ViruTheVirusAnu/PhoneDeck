@@ -55,7 +55,7 @@ export const bus = {
 export const S = {
   conn: "connecting", connMsg: "", retryAt: 0, lastSync: 0,
   cfg: null, host: "", version: "", protocol: 0, you: null,
-  np: null, vol: null, sys: null, active: null,
+  np: null, vol: null, sys: null, active: null, toggles: {},
   devices: null, canManage: false, canThermal: false, meId: null,
   levels: null,
   screen: "dashboard", page: null,

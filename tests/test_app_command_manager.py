@@ -185,6 +185,45 @@ class ConfigAppCommandUnitTests(unittest.TestCase):
         without, _ = cfgmod.delete_app(only, "firefox")
         self.assertFalse(any(b["id"] == "b_only" for b in without["buttons"]))
 
+    def test_app_and_command_changes_reach_into_toggle_states(self):
+        cfg = copy.deepcopy(self.cfg)
+        cfg["buttons"].append({
+            "id": "b_toggle", "page": "main", "label": "Toggle", "icon": "🔁", "color": "#000000",
+            "action": {"type": "toggle", "states": [
+                {"action": {"type": "app", "value": "firefox"}, "label": "Browser"},
+                {"action": {"type": "macro", "steps": [
+                    {"action": {"type": "command", "value": "lock"}, "delay": 0},
+                    {"action": {"type": "media", "value": "next"}, "delay": 0},
+                ]}},
+            ]},
+            "confirm": False,
+        })
+
+        renamed, _ = cfgmod.update_app(
+            cfg, "firefox", {"id": "firefox-nightly", "name": "Firefox Nightly", "argv": ["firefox-nightly"]})
+        toggle = next(b for b in renamed["buttons"] if b["id"] == "b_toggle")
+        self.assertEqual(toggle["action"]["states"][0]["action"],
+                         {"type": "app", "value": "firefox-nightly"})
+
+        renamed, _ = cfgmod.update_command(
+            renamed, "lock", {"id": "lock-desktop", "name": "Lock", "argv": ["loginctl", "lock-session"]})
+        toggle = next(b for b in renamed["buttons"] if b["id"] == "b_toggle")
+        self.assertEqual(toggle["action"]["states"][1]["action"]["steps"][0]["action"],
+                         {"type": "command", "value": "lock-desktop"})
+
+        # A deleted direct target leaves only one usable state, so the whole toggle is removed.
+        gone, _ = cfgmod.delete_app(renamed, "firefox-nightly")
+        self.assertFalse(any(b["id"] == "b_toggle" for b in gone["buttons"]))
+        cfgmod.validate_layout({"pages": gone["pages"], "buttons": gone["buttons"]}, gone)
+
+        # A deleted step inside a macro state prunes that step and keeps the toggle.
+        gone, _ = cfgmod.delete_command(renamed, "lock-desktop")
+        toggle = next(b for b in gone["buttons"] if b["id"] == "b_toggle")
+        self.assertEqual(toggle["action"]["states"][1]["action"]["steps"], [
+            {"action": {"type": "media", "value": "next"}, "delay": 0},
+        ])
+        cfgmod.validate_layout({"pages": gone["pages"], "buttons": gone["buttons"]}, gone)
+
 
 class AppCommandApiTests(GlueBase):
     """End-to-end API tests for App & Command Manager endpoints."""

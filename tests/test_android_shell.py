@@ -18,6 +18,8 @@ class AndroidShellTests(unittest.TestCase):
         self.activity = (
             APP / "java" / "io" / "github" / "viruthevirusanu" / "phonedeck" / "MainActivity.kt"
         ).read_text(encoding="utf-8")
+        self.menu = (APP / "res" / "menu" / "main.xml").read_text(encoding="utf-8")
+        self.strings = (APP / "res" / "values" / "strings.xml").read_text(encoding="utf-8")
         self.token_store = (
             APP / "java" / "io" / "github" / "viruthevirusanu" / "phonedeck" / "TokenStore.kt"
         ).read_text(encoding="utf-8")
@@ -68,6 +70,18 @@ class AndroidShellTests(unittest.TestCase):
         self.assertIn("gradle-8.9-bin.zip", properties)
         self.assertTrue((ANDROID / "gradlew").exists())
         self.assertTrue((ANDROID / "gradle" / "wrapper" / "gradle-wrapper.jar").exists())
+
+    def test_keep_screen_on_is_a_persisted_connected_only_option(self):
+        self.assertIn('android:id="@+id/action_keep_awake"', self.menu)
+        self.assertIn('android:checkable="true"', self.menu)
+        self.assertIn('@string/keep_screen_on', self.menu)
+        self.assertIn("keep_screen_on", self.strings)
+        self.assertIn("FLAG_KEEP_SCREEN_ON", self.activity)
+        self.assertIn("applyKeepAwake()", self.activity)
+        self.assertIn("KEY_KEEP_AWAKE", self.activity)
+        self.assertIn("override fun onPause()", self.activity)
+        self.assertIn("window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)", self.activity)
+        self.assertNotIn("WAKE_LOCK", self.manifest)
 
     def test_ci_builds_debug_and_publishes_signed_releases(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")

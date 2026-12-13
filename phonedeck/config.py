@@ -284,6 +284,9 @@ def validate_layout(layout, cfg):
             clean_page["match"] = match
         pages.append(clean_page)
 
+    # Page keys may target a page created in this same layout. Validate actions against
+    # the incoming page list, not the previous config still held by the caller.
+    action_cfg = {**cfg, "pages": pages}
     buttons, button_ids = [], set()
     for b in buttons_in:
         b = b if isinstance(b, dict) else {}
@@ -303,7 +306,7 @@ def validate_layout(layout, cfg):
         button_ids.add(bid)
         clean_button = {
             "id": bid, "page": b["page"], "label": label.strip(), "icon": icon, "color": color,
-            "action": check_action(b.get("action"), cfg), "confirm": bool(b.get("confirm", False)),
+            "action": check_action(b.get("action"), action_cfg), "confirm": bool(b.get("confirm", False)),
         }
         if icon_ref:
             clean_button["icon_ref"] = icon_ref
@@ -453,7 +456,7 @@ def add_app(cfg, app_entry):
 
 
 def _action_targets(action, kind, target_id):
-    """Does this action, or any step inside its macro, point at the given app/command id?"""
+    """Does this action, a macro step or a toggle state point at the given app/command id?"""
     if not isinstance(action, dict):
         return False
     if action.get("type") == kind and action.get("value") == target_id:
@@ -461,6 +464,9 @@ def _action_targets(action, kind, target_id):
     if action.get("type") == "macro":
         return any(_action_targets(step.get("action") if isinstance(step, dict) else None, kind, target_id)
                    for step in action.get("steps", []))
+    if action.get("type") == "toggle":
+        return any(_action_targets(state.get("action") if isinstance(state, dict) else None, kind, target_id)
+                   for state in action.get("states", []))
     return False
 
 
@@ -473,10 +479,14 @@ def _rename_action_ref(action, kind, old_id, new_id):
         for step in action.get("steps", []):
             if isinstance(step, dict):
                 _rename_action_ref(step.get("action"), kind, old_id, new_id)
+    if action.get("type") == "toggle":
+        for state in action.get("states", []):
+            if isinstance(state, dict):
+                _rename_action_ref(state.get("action"), kind, old_id, new_id)
 
 
 def _drop_action_ref(action, kind, target_id):
-    """Remove macro steps that use a deleted entry. Return False when the whole button must go."""
+    """Remove the deleted entry from macros and toggles. Return False when the whole button must go."""
     if not isinstance(action, dict):
         return True
     if action.get("type") == "macro":
@@ -485,6 +495,15 @@ def _drop_action_ref(action, kind, target_id):
                 and not _action_targets(step.get("action"), kind, target_id)]
         action["steps"] = kept
         return bool(kept)
+    if action.get("type") == "toggle":
+        states = action.get("states")
+        if not isinstance(states, list) or len(states) != 2:
+            return False
+        # A toggle with only one working state would be misleading, so drop the whole key.
+        for state in states:
+            if not isinstance(state, dict) or not _drop_action_ref(state.get("action"), kind, target_id):
+                return False
+        return True
     return not (action.get("type") == kind and action.get("value") == target_id)
 
 

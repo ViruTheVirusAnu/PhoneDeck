@@ -17,6 +17,7 @@
     <string name="retry">Try again</string>
     <string name="change_laptop">Change laptop</string>
     <string name="reload">Reload</string>
+    <string name="keep_screen_on">Keep screen on</string>
     <string name="about">About</string>
     <string name="about_title">PhoneDeck</string>
     <string name="about_body">PhoneDeck Android companion %1$s\n\nPhoneDeck runs on your laptop and stays on your local Wi-Fi. The app does not use accounts or a cloud service.</string>

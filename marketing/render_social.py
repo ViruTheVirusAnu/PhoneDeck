@@ -218,7 +218,8 @@ def slide_deck():
         <div class="eyebrow">The deck</div>
         <h1 style="font-size:84px;margin-top:18px">15 keys.<br>Pages.<br><span class="accent">Focus mode.</span></h1>
         <p class="sub" style="margin-top:24px;font-size:27px">
-          Apps, media, volume, macros and sounds. Long-press to reorder, or turn the phone sideways for an 8-column deck.
+          Apps, media, volume, macros and sounds. Long-press to reorder, or turn the phone sideways for an adaptive
+          full-screen deck.
         </p>
         <div class="chips" style="margin-top:26px">
           <span class="chip">Drag to reorder</span>

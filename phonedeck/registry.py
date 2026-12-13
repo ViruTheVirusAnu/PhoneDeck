@@ -4,6 +4,7 @@ Each action type says how to validate itself, which device capability it needs, 
 put on a deck button, and (once bound) how to run. Nothing outside this list can ever run.
 Later phases (soundboard, Discord, input, macros) add types here; they do not touch the server.
 """
+import re
 from dataclasses import dataclass
 from typing import Awaitable, Callable, Optional
 
@@ -11,6 +12,7 @@ from .errors import ActionError
 
 MEDIA_VALUES = {"play-pause", "next", "previous", "stop"}
 VOLUME_VALUES = {"up", "down", "mute"}
+HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
 @dataclass
@@ -19,6 +21,7 @@ class ActionType:
     validate: Callable[[dict, dict], dict]       # (action, config) -> clean action, or raises ValueError
     cap: str = "deck"                            # device capability required to run it
     button_ok: bool = True                       # may it be saved on a deck button?
+    macro_ok: bool = True                        # may it be used as a multi-action step?
     handler: Optional[Callable[[dict, dict], Awaitable[None]]] = None
 
 
@@ -40,13 +43,14 @@ class ActionRegistry:
     def names(self):
         return sorted(self._types)
 
-    def validate(self, action, cfg, for_button=False):
+    def validate(self, action, cfg, for_button=False, for_macro=False):
         """Return a clean copy of the action or raise ValueError. Unknown types are never allowed."""
         if not isinstance(action, dict):
             raise ValueError("Invalid action")
         name = action.get("type")
         action_type = self._types.get(name) if isinstance(name, str) else None
-        if action_type is None or (for_button and not action_type.button_ok):
+        if action_type is None or (for_button and not action_type.button_ok) \
+                or (for_macro and not action_type.macro_ok):
             raise ValueError(f"Action is not allowed: {action.get('type')}:{action.get('value')}")
         return action_type.validate(action, cfg)
 
@@ -114,6 +118,70 @@ def _sound_validator(action, cfg):
     return {"type": "sound", "value": value.strip()}
 
 
+def _page_validator(action, cfg):
+    """A key that switches the phone to another page. The laptop never runs anything."""
+    value = action.get("value")
+    pages = cfg.get("pages")
+    if not isinstance(value, str) or not isinstance(pages, list):
+        raise _not_allowed(action)
+    if not any(isinstance(page, dict) and page.get("id") == value for page in pages):
+        raise _not_allowed(action)
+    return {"type": "page", "value": value}
+
+
+def _page_back(_action, _cfg):
+    """Return to the page the phone was on before the last page key."""
+    return {"type": "page_back"}
+
+
+def _toggle_style(state, clean):
+    label = state.get("label")
+    if label is not None:
+        if not isinstance(label, str) or len(label.strip()) > 24:
+            raise ValueError("Toggle state labels can be up to 24 characters")
+        if label.strip():
+            clean["label"] = label.strip()
+    icon = state.get("icon")
+    if icon is not None:
+        if not isinstance(icon, str):
+            raise ValueError("Toggle state icons must be text")
+        icon = icon.strip()
+        if icon:
+            if len(icon) > 16:
+                raise ValueError("Toggle state icons can be up to 16 characters")
+            clean["icon"] = icon
+    color = state.get("color")
+    if color is not None:
+        if not isinstance(color, str):
+            raise ValueError("Toggle state colors must look like #4de2ff")
+        color = color.strip()
+        if color:
+            if not HEX_RE.match(color):
+                raise ValueError("Toggle state colors must look like #4de2ff")
+            clean["color"] = color
+
+
+def _toggle_validator(action, cfg):
+    """A two-state key: the first press runs state 2, the next runs state 1."""
+    raw_states = action.get("states")
+    if not isinstance(raw_states, list) or len(raw_states) != 2:
+        raise ValueError("Toggle must have exactly two states")
+    clean_states = []
+    for state in raw_states:
+        if not isinstance(state, dict):
+            raise ValueError("Each toggle state must be a dictionary")
+        inner = state.get("action")
+        if not isinstance(inner, dict):
+            raise ValueError("Each toggle state needs an action")
+        # for_macro keeps page/toggle button logic out of a state while still allowing
+        # regular actions and macros. The caller runs the chosen state on the laptop.
+        clean_action = REGISTRY.validate(inner, cfg, for_button=True, for_macro=True)
+        clean_state = {"action": clean_action}
+        _toggle_style(state, clean_state)
+        clean_states.append(clean_state)
+    return {"type": "toggle", "states": clean_states}
+
+
 def _macro_validator(action, cfg):
     raw_steps = action.get("steps")
     if not isinstance(raw_steps, list) or not raw_steps or len(raw_steps) > 10:
@@ -128,7 +196,8 @@ def _macro_validator(action, cfg):
         if step_action.get("type") == "macro":
             raise ValueError("Nested macros are not allowed")
         # A macro can be saved on a button, so its steps must obey the same button rules.
-        clean_action = REGISTRY.validate(step_action, cfg, for_button=True)
+        # for_macro additionally keeps out actions that only make sense as button logic.
+        clean_action = REGISTRY.validate(step_action, cfg, for_button=True, for_macro=True)
         try:
             delay = max(0, min(5000, int(step.get("delay", 0))))
         except (TypeError, ValueError):
@@ -144,4 +213,7 @@ REGISTRY.register(ActionType("volume_set", _volume_set, button_ok=False))  # sli
 REGISTRY.register(ActionType("app", _app_validator))
 REGISTRY.register(ActionType("command", _command_validator))
 REGISTRY.register(ActionType("sound", _sound_validator))
+REGISTRY.register(ActionType("page", _page_validator, macro_ok=False))
+REGISTRY.register(ActionType("page_back", _page_back, macro_ok=False))
+REGISTRY.register(ActionType("toggle", _toggle_validator, macro_ok=False))
 REGISTRY.register(ActionType("macro", _macro_validator))

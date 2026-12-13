@@ -1,6 +1,7 @@
 package io.github.viruthevirusanu.phonedeck
 
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -10,6 +11,7 @@ import android.os.Bundle
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.WindowManager
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -43,6 +45,7 @@ class MainActivity : AppCompatActivity() {
     private var currentHostKey = ""
 
     private var connected = false
+    private var keepAwake = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +63,8 @@ class MainActivity : AppCompatActivity() {
 
         hosts = HostStore(this)
         tokens = TokenStore(this)
+        keepAwake = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_KEEP_AWAKE, false)
 
         setupWebView()
         setupConnectScreen()
@@ -154,11 +159,13 @@ class MainActivity : AppCompatActivity() {
         b.connectView.visibility = View.GONE
         b.webContainer.visibility = View.VISIBLE
         connected = true
+        applyKeepAwake()
         invalidateOptionsMenu()
     }
 
     private fun showConnect() {
         connected = false
+        applyKeepAwake()
         b.webContainer.visibility = View.GONE
         b.connectView.visibility = View.VISIBLE
         b.toolbar.title = getString(R.string.app_name)
@@ -214,7 +221,16 @@ class MainActivity : AppCompatActivity() {
         b.connectView.visibility = View.GONE
         b.webContainer.visibility = View.VISIBLE
         connected = true
+        applyKeepAwake()
         invalidateOptionsMenu()
+    }
+
+    private fun applyKeepAwake() {
+        if (keepAwake && connected) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
     }
 
     private fun openExternal(uri: Uri): Boolean {
@@ -292,12 +308,24 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onPrepareOptionsMenu(menu: Menu): Boolean {
+        menu.findItem(R.id.action_keep_awake)?.apply {
+            isVisible = connected
+            isChecked = keepAwake
+        }
         menu.findItem(R.id.action_reload)?.isVisible = connected
         menu.findItem(R.id.action_change_laptop)?.isVisible = connected
         return super.onPrepareOptionsMenu(menu)
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+        R.id.action_keep_awake -> {
+            keepAwake = !keepAwake
+            item.isChecked = keepAwake
+            getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putBoolean(KEY_KEEP_AWAKE, keepAwake).apply()
+            applyKeepAwake()
+            true
+        }
         R.id.action_reload -> {
             if (connected) b.webview.reload()
             true
@@ -319,6 +347,17 @@ class MainActivity : AppCompatActivity() {
             .setMessage(getString(R.string.about_body, BuildConfig.VERSION_NAME))
             .setPositiveButton(R.string.ok, null)
             .show()
+    }
+
+    override fun onPause() {
+        // The setting is remembered, but a background app must never keep the screen awake.
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        applyKeepAwake()
     }
 
     override fun onDestroy() {
@@ -398,5 +437,7 @@ class MainActivity : AppCompatActivity() {
     private companion object {
         const val BRIDGE = "PhoneDeckNative"
         const val DEFAULT_PORT = 8765
+        const val PREFS = "phonedeck"
+        const val KEY_KEEP_AWAKE = "keep_screen_on"
     }
 }

@@ -38,6 +38,11 @@ def button(bid, action_type="media", value="play-pause", confirm=False):
             "action": {"type": action_type, "value": value}, "confirm": confirm}
 
 
+def toggle_button(bid, states, confirm=False):
+    return {"id": bid, "page": "main", "label": bid, "icon": "x", "color": "#000000",
+            "action": {"type": "toggle", "states": states}, "confirm": confirm}
+
+
 class SessionTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -64,6 +69,8 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         reg.register(ActionType("power", lambda a, c: {"type": "power", "value": a.get("value")},
                                 cap="input", handler=handler))     # needs a capability the phone lacks by default
         reg.register(ActionType("macro", lambda a, c: {"type": "macro", "steps": a["steps"]},
+                                 handler=handler))
+        reg.register(ActionType("toggle", lambda a, c: {"type": "toggle", "states": a["states"]},
                                  handler=handler))
 
         self.cfg = {"apps": [{"id": "x", "name": "X", "argv": ["x"]}], "commands": [],
@@ -421,6 +428,55 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         self.block.set()
         await asyncio.sleep(0.1)
         self.assertEqual(len(self.calls), Session.MAX_PENDING_ACTIONS)
+
+    async def test_toggle_alternates_states_and_is_shared_between_phones(self):
+        self.cfg["buttons"].append(toggle_button("b_toggle", [
+            {"action": {"type": "media", "value": "next"}},
+            {"action": {"type": "media", "value": "previous"}},
+        ]))
+        first, first_task = await self.connect()
+        await self.say(first, {"type": "press", "id": "b_toggle", "rid": 1})
+        self.assertEqual(self.calls, [{"type": "media", "value": "previous"}])   # state 2 runs first
+        self.assertEqual(self.services.toggles.state("b_toggle"), 1)
+        second, second_task = await self.connect()
+        await self.say(second, {"type": "press", "id": "b_toggle", "rid": 2})
+        self.assertEqual(self.calls[-1], {"type": "media", "value": "next"})     # then state 1
+        self.assertEqual(self.services.toggles.state("b_toggle"), 0)
+        self.assertEqual(first.sent[-1], {"type": "ack", "rid": 1, "ok": True})
+        first.hang_up()
+        second.hang_up()
+        await asyncio.wait_for(asyncio.gather(first_task, second_task), 1)
+
+    async def test_toggle_state_does_not_change_when_the_action_fails(self):
+        self.cfg["buttons"].append(toggle_button("b_toggle", [
+            {"action": {"type": "media", "value": "next"}},
+            {"action": {"type": "media", "value": "previous"}},
+        ]))
+        sock, _ = await self.connect()
+        self.fail_with = ActionError("No media player is running", "failed")
+        await self.say(sock, {"type": "press", "id": "b_toggle", "rid": 1})
+        self.assertEqual(sock.sent[-1]["error"]["code"], "failed")
+        self.assertEqual(self.services.toggles.state("b_toggle"), 0)
+        self.fail_with = None
+        await self.say(sock, {"type": "press", "id": "b_toggle", "rid": 2})
+        self.assertEqual(self.services.toggles.state("b_toggle"), 1)
+
+    async def test_toggle_respects_confirmation_and_capability_checks(self):
+        self.cfg["buttons"].append(toggle_button("b_toggle", [
+            {"action": {"type": "media", "value": "next"}},
+            {"action": {"type": "power", "value": "x"}},
+        ], confirm=True))
+        sock, _ = await self.connect()
+        await self.say(sock, {"type": "press", "id": "b_toggle", "rid": 1})
+        self.assertEqual(sock.sent[-1]["error"]["code"], "confirm_required")
+        self.assertEqual(self.services.toggles.state("b_toggle"), 0)
+        await self.say(sock, {"type": "press", "id": "b_toggle", "rid": 2, "confirmed": True})
+        self.assertEqual(sock.sent[-1]["error"]["code"], "forbidden")
+        self.assertEqual(self.services.toggles.state("b_toggle"), 0)
+        self.auth.set_cap(self.device_id, "input", True)
+        await self.say(sock, {"type": "press", "id": "b_toggle", "rid": 3, "confirmed": True})
+        self.assertEqual(sock.sent[-1], {"type": "ack", "rid": 3, "ok": True})
+        self.assertEqual(self.services.toggles.state("b_toggle"), 1)
 
     async def test_macro_steps_cannot_escalate_capabilities(self):
         sock, _ = await self.connect()

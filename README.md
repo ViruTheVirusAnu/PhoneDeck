@@ -2,10 +2,11 @@
 
 Your Android phone as a touchscreen control panel for a Linux PC (built for CachyOS, KDE Plasma, Wayland, PipeWire).
 
-The 2.7 Control Center adds live telemetry with graphs, a landscape focus deck, an Audio Control Center (master
-volume, output device, app mixer and scenes) and safe HP fan Auto/Max control on top of the multi-screen phone app,
-Apps/Commands manager, device capabilities, discovered apps, command templates, soundboard, macros, backups and
-clipboard bridge. Everything stays on your LAN.
+The Control Center adds live telemetry with graphs, an adaptive landscape focus deck, an Audio Control Center
+(master volume, output device, app mixer and scenes) and safe HP fan Auto/Max control. The deck also has page and
+folder keys, shared two-state toggles, starter decks and portable deck profiles, on top of the multi-screen phone
+app, Apps/Commands manager, device capabilities, discovered apps, command templates, soundboard, macros, backups
+and clipboard bridge. Everything stays on your LAN.
 
 ## Screenshots
 
@@ -43,7 +44,7 @@ against its own allowlists, capabilities and confirmation flags before running a
 | Screen | What it does |
 |---|---|
 | Dashboard | Laptop status, now playing, **Audio** (master volume, output, mixer and scenes), telemetry, HP Cooling (Auto/Max), quick shortcuts and **Party mode**. |
-| Deck | Multi-page custom buttons (apps, commands, media, volume, multi-action sequences, sounds) with real icons, drag-to-reorder, live states and app-triggered pages. |
+| Deck | Multi-page custom buttons (apps, commands, media, volume, multi-action sequences, two-state toggles, page/back keys, sounds) with real icons, drag-to-reorder, adaptive grids, live states, app-triggered pages, starter decks and portable profiles. |
 | Apps | Discovered `.desktop` apps, custom apps, commands and command templates. Managers can add/edit/delete. |
 | Tools | Clipboard bridge (send/get text), per-app volume mixer with saved scenes, and the soundboard. |
 | Settings | Theme, fullscreen, paired devices, pairing codes, caps and connection details. |
@@ -83,6 +84,9 @@ LAN-only and uses the same laptop service, so every feature behaves exactly as i
   automatic APK updates.
 - The app is MIT-licensed, so an IzzyOnDroid listing can be requested (see `android/README.md`).
 
+The Android overflow menu also has a remembered **Keep screen on** switch for deck use. It only applies while the
+deck is open, is cleared when the app is backgrounded, and needs no wake-lock permission.
+
 The app is currently a beta with manual address entry; QR pairing, LAN discovery and a reviewer demo mode are the
 next milestones. Build, signing and release steps live in [`android/README.md`](android/README.md). For the full
 public-release path see [`LAUNCH.md`](LAUNCH.md); the app's data policy is in [`PRIVACY.md`](PRIVACY.md).
@@ -110,6 +114,21 @@ already-connected phone; there is no need to re-pair.
   editing, long-press a button and drag it over another to reorder. Buttons use the app's real system icon when one
   is available; the emoji is the fallback. An optional **Real icon** field accepts a theme icon name (for example
   `firefox`) or an absolute image path.
+* **Pages and folder keys:** while editing, use the **+ Page** chip to add a page, then rename, duplicate, reorder
+  or delete it from the edit bar. A button can switch to another page, and a **Back to previous page** key returns
+  through the pages you visited. Deleting a page also removes its buttons and any shortcuts that pointed to it.
+  App-triggered pages from **Triggers** continue to work.
+* **Toggle keys:** choose **Toggle between two actions**, pick both actions, and optionally give each state its own
+  label, icon and colour. The deck starts on state 1 and each press runs the other action. The state changes only
+  after the laptop acknowledges the action, so a failed press leaves the key unchanged. Every phone sees the same
+  state; it lives in memory and returns to state 1 when the server restarts.
+* **Focus mode:** tap **Focus** for a full-screen landscape key matrix. The grid picks the column count that leaves
+  the fewest empty keys and best matches the screen, then stretches the rows to fill the phone. The top bar, bottom
+  nav and touch strip disappear; **Exit** restores them.
+* **Deck tools:** the gear beside Focus opens three starter decks (Essentials, Work and Play) and deck profile
+  import/export. Starters use only apps and commands already on this laptop. Exported profiles contain pages and
+  buttons only; apps, commands, devices and pairing tokens stay on the laptop. Imported profiles go through the
+  same validation as the editor.
 * **Multi-action buttons:** choose **Multi-action sequence** in the button editor, then add up to 10 steps. Each
   step can play/pause or skip, change the volume, open an app, run a saved command or play a soundboard clip, and
   can wait up to 5 seconds before it runs. Use the arrows to reorder steps and the × to remove one. The tile shows

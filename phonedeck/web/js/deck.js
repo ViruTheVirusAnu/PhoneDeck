@@ -1,7 +1,7 @@
 /* Deck: Stream deck button matrix, multi-page selector, and button editor. */
 import { $, S, bus, buzz, closeSheet, confirmDialog, h, icon, openSheet, rand, skeleton, syncDisabled, textDialog, toast } from "./core.js";
 import { api } from "./conn.js";
-import { deckStrip, deckTile } from "./widgets.js";
+import { deckStrip, deckTile, pressButton } from "./widgets.js";
 
 const root = $("#screen-deck");
 const COLORS = ["#62a8ff", "#8a7dff", "#ff7aa8", "#7bd88f", "#f0b24a", "#ff7a7a", "#4fd1c5", "#cfd8e3"];
@@ -9,9 +9,12 @@ const EMOJI = ["⏯️", "⏭️", "⏮️", "🔊", "🔇", "🎵", "🎮", "�
 const MEDIA = [["play-pause", "Play / Pause"], ["next", "Next track"], ["previous", "Previous track"], ["stop", "Stop"]];
 const VOLUME = [["up", "Volume up"], ["down", "Volume down"], ["mute", "Mute / unmute"]];
 const TYPES = [["media", "Media"], ["volume", "Volume"], ["app", "Open an app"], ["command", "Run a saved command"],
-  ["macro", "Multi-action sequence"]];
+  ["sound", "Play a sound"], ["macro", "Multi-action sequence"], ["page", "Switch page"],
+  ["page_back", "Back to previous page"], ["toggle", "Toggle between two actions"]];
 const STEP_TYPES = [["media", "Media"], ["volume", "Volume"], ["app", "Open an app"], ["command", "Run a saved command"],
   ["sound", "Play a sound"]];
+const PAGE_HISTORY_MAX = 24;
+let pageHistory = [];
 let soundsCache = null;
 let soundsLoading = null;
 function ensureSounds() {
@@ -32,6 +35,22 @@ const isFocus = () => document.body.classList.contains(FOCUS_CLASS);
 
 /* ---------- layout: choose the column count that makes the keys fill the screen ---------- */
 let fitFrame = 0;
+function fitColumns(count, width, height, maxCols) {
+  // Prefer few empty slots, then the column count closest to the screen's natural
+  // aspect. This turns 15 keys into 5×3, 13 into 7×2 and 12 into 6×2 on a landscape phone.
+  const ideal = Math.sqrt(count * width / Math.max(1, height));
+  let best = 1, bestScore = Infinity, bestDistance = Infinity;
+  for (let cols = 1; cols <= Math.max(1, Math.floor(maxCols)); cols++) {
+    const rows = Math.ceil(count / cols);
+    const empty = rows * cols - count;
+    const distance = Math.abs(cols - ideal);
+    const score = empty * 2 + distance;
+    if (score < bestScore || (score === bestScore && distance < bestDistance)) {
+      best = cols; bestScore = score; bestDistance = distance;
+    }
+  }
+  return best;
+}
 function fitGrid() {
   const grid = root?.querySelector(".grid");
   if (!grid || !grid.querySelector(".tile")) return;
@@ -40,11 +59,11 @@ function fitGrid() {
   const gap = parseFloat(getComputedStyle(grid).columnGap) || 8;
   const count = grid.querySelectorAll(".tile").length;
   const landscape = window.matchMedia("(orientation: landscape)").matches;
+  const byWidth = Math.max(2, Math.floor((rect.width + gap) / (64 + gap)));
   let cols;
   if (isFocus() && landscape && rect.width >= 640) {
-    cols = 8;                                   // the documented landscape key matrix
+    cols = fitColumns(count, rect.width, rect.height, Math.min(8, byWidth));
   } else {
-    const byWidth = Math.max(2, Math.floor((rect.width + gap) / (64 + gap)));
     const ideal = Math.round(Math.sqrt(count * rect.width / Math.max(1, rect.height)));
     cols = Math.max(2, Math.min(8, byWidth, ideal));
   }
@@ -76,6 +95,36 @@ function scheduleFit() {
   fitFrame = requestAnimationFrame(() => { fitFrame = 0; fitGrid(); });
 }
 
+/* ---------- page navigation (page keys and folder-style back keys) ---------- */
+function pageExists(id) {
+  return Boolean(S.cfg && (S.cfg.pages || []).some((p) => p.id === id));
+}
+function goPage(id, { push = true } = {}) {
+  if (!pageExists(id)) { toast("That page no longer exists", "error"); return; }
+  if (push && S.page && S.page !== id) {
+    if (pageHistory[pageHistory.length - 1] !== S.page) pageHistory.push(S.page);
+    if (pageHistory.length > PAGE_HISTORY_MAX) pageHistory.shift();
+  }
+  S.page = id;
+  render();
+}
+function goBack() {
+  let previous = null;
+  while (pageHistory.length && !previous) {
+    const candidate = pageHistory.pop();
+    if (candidate && pageExists(candidate)) previous = candidate;
+  }
+  if (!previous) { toast("No previous page", "info"); return; }
+  S.page = previous;
+  render();
+}
+function tapButton(b, el) {
+  const a = b.action || {};
+  if (a.type === "page") { buzz(); goPage(a.value); return; }
+  if (a.type === "page_back") { buzz(); goBack(); return; }
+  pressButton(b, el);
+}
+
 function exitFocus() {
   if (!isFocus()) return;
   document.body.classList.remove(FOCUS_CLASS);
@@ -98,7 +147,7 @@ async function enterFocus() {
   try { await screen.orientation?.lock?.("landscape"); } catch { /* iOS or a rotation lock */ }
   scheduleFit();
   if (window.matchMedia("(orientation: portrait)").matches) {
-    toast("Rotate your phone sideways for the full 8-column deck");
+    toast("Rotate your phone sideways for the full-screen deck");
   }
 }
 
@@ -140,6 +189,282 @@ async function commit(mutator) {
   }
 }
 
+/* ---------- starter decks, deck profile export/import ---------- */
+const uid = (prefix) => `${prefix}_${rand()}`;
+
+function starterPage(id, name) {
+  return { id, name };
+}
+function starterButton(page, label, icon, color, action) {
+  return { id: uid("b"), page, label, icon, color, action, confirm: false };
+}
+function starterAction(page, label, icon, color, type, value) {
+  return starterButton(page, label, icon, color, { type, value });
+}
+function starterApp(page, appId, label, icon, color) {
+  if (!(S.cfg.apps || []).some((a) => a.id === appId)) return null;
+  return starterAction(page, label, icon, color, "app", appId);
+}
+function starterCommand(page, commandId, label, icon, color) {
+  if (!(S.cfg.commands || []).some((c) => c.id === commandId)) return null;
+  return starterAction(page, label, icon, color, "command", commandId);
+}
+function starterMedia(page, value, label, icon, color) {
+  return starterAction(page, label, icon, color, "media", value);
+}
+function starterVolume(page, value, label, icon, color) {
+  return starterAction(page, label, icon, color, "volume", value);
+}
+function compact(list) {
+  return list.filter(Boolean);
+}
+
+const STARTERS = [
+  {
+    id: "essentials",
+    name: "Essentials",
+    description: "Media, volume, daily apps and lock on one page.",
+    build() {
+      const page = "p_main";
+      return {
+        pages: [starterPage(page, "Main")],
+        buttons: compact([
+          starterMedia(page, "previous", "Previous", "⏮️", COLORS[1]),
+          starterMedia(page, "play-pause", "Play / Pause", "⏯️", COLORS[0]),
+          starterMedia(page, "next", "Next", "⏭️", COLORS[1]),
+          starterVolume(page, "down", "Volume down", "🔉", COLORS[3]),
+          starterVolume(page, "up", "Volume up", "🔊", COLORS[3]),
+          starterVolume(page, "mute", "Mute", "🔇", COLORS[5]),
+          starterApp(page, "firefox", "Firefox", "🦊", COLORS[4]),
+          starterApp(page, "files", "Files", "📁", COLORS[6]),
+          starterApp(page, "terminal", "Terminal", "⌨️", COLORS[3]),
+          starterApp(page, "spotify", "Spotify", "🎧", COLORS[2]),
+          starterCommand(page, "lock", "Lock", "🔒", COLORS[7]),
+        ]),
+      };
+    },
+  },
+  {
+    id: "work",
+    name: "Work",
+    description: "A coding page plus a folder page for chat and play.",
+    build() {
+      const page = "p_work", apps = "p_apps";
+      return {
+        pages: [starterPage(page, "Work"), starterPage(apps, "Apps")],
+        buttons: compact([
+          starterApp(page, "vscode", "VS Code", "💻", COLORS[0]),
+          starterApp(page, "terminal", "Terminal", "⌨️", COLORS[3]),
+          starterApp(page, "files", "Files", "📁", COLORS[6]),
+          starterApp(page, "firefox", "Firefox", "🦊", COLORS[4]),
+          starterMedia(page, "previous", "Previous", "⏮️", COLORS[1]),
+          starterMedia(page, "play-pause", "Play / Pause", "⏯️", COLORS[0]),
+          starterMedia(page, "next", "Next", "⏭️", COLORS[1]),
+          starterVolume(page, "down", "Volume down", "🔉", COLORS[3]),
+          starterVolume(page, "up", "Volume up", "🔊", COLORS[3]),
+          starterCommand(page, "lock", "Lock", "🔒", COLORS[7]),
+          starterAction(page, "Apps", "📂", COLORS[2], "page", apps),
+          starterApp(apps, "discord", "Discord", "💬", COLORS[2]),
+          starterApp(apps, "steam", "Steam", "🎮", COLORS[1]),
+          starterApp(apps, "spotify", "Spotify", "🎧", COLORS[5]),
+          starterApp(apps, "firefox", "Firefox", "🦊", COLORS[4]),
+          starterApp(apps, "files", "Files", "📁", COLORS[6]),
+          starterButton(apps, "Back", "↩️", COLORS[7], { type: "page_back" }),
+        ]),
+      };
+    },
+  },
+  {
+    id: "play",
+    name: "Play",
+    description: "Games and chat up front, with a second page for tools.",
+    build() {
+      const page = "p_play", more = "p_more";
+      return {
+        pages: [starterPage(page, "Play"), starterPage(more, "More")],
+        buttons: compact([
+          starterApp(page, "steam", "Steam", "🎮", COLORS[1]),
+          starterApp(page, "discord", "Discord", "💬", COLORS[2]),
+          starterApp(page, "spotify", "Spotify", "🎧", COLORS[5]),
+          starterApp(page, "firefox", "Firefox", "🦊", COLORS[4]),
+          starterMedia(page, "previous", "Previous", "⏮️", COLORS[1]),
+          starterMedia(page, "play-pause", "Play / Pause", "⏯️", COLORS[0]),
+          starterMedia(page, "next", "Next", "⏭️", COLORS[1]),
+          starterVolume(page, "down", "Volume down", "🔉", COLORS[3]),
+          starterVolume(page, "up", "Volume up", "🔊", COLORS[3]),
+          starterVolume(page, "mute", "Mute", "🔇", COLORS[5]),
+          starterAction(page, "More", "•••", COLORS[2], "page", more),
+          starterApp(more, "files", "Files", "📁", COLORS[6]),
+          starterApp(more, "terminal", "Terminal", "⌨️", COLORS[3]),
+          starterApp(more, "vscode", "VS Code", "💻", COLORS[0]),
+          starterCommand(more, "lock", "Lock", "🔒", COLORS[7]),
+          starterButton(more, "Back", "↩️", COLORS[7], { type: "page_back" }),
+        ]),
+      };
+    },
+  },
+];
+
+function profileData() {
+  if (!S.cfg) return null;
+  const buttons = (S.cfg.buttons || []).map((b) => {
+    const copy = structuredClone(b);
+    delete copy.icon_url;                 // server-generated, not portable
+    return copy;
+  });
+  return {
+    app: "PhoneDeck",
+    kind: "deck-profile",
+    version: 1,
+    exported_at: new Date().toISOString(),
+    pages: structuredClone(S.cfg.pages || []),
+    buttons,
+  };
+}
+
+function downloadText(name, text) {
+  try {
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const a = h("a", { href: url, download: name });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1200);
+    toast("Download started. If nothing happened, use Copy.", "info");
+  } catch {
+    toast("Download is not available here; use Copy instead", "error");
+  }
+}
+
+function openExportSheet() {
+  const profile = profileData();
+  if (!profile) { toast("Not connected to the laptop", "error"); return; }
+  const text = JSON.stringify(profile, null, 2);
+  const area = h("textarea", { class: "deck-profile-text", readonly: true, rows: "12", spellcheck: "false" }, text);
+  const copy = async () => {
+    area.focus();
+    area.select();
+    try { await navigator.clipboard.writeText(text); }
+    catch { try { document.execCommand("copy"); } catch { /* the text is selected for manual copy */ } }
+    toast("Deck profile copied", "success");
+  };
+  openSheet([
+    h("h2", {}, "Export deck"),
+    h("p", { class: "helper-text" }, "Pages and buttons only. Apps, commands, devices and pairing tokens never leave the laptop."),
+    area,
+    h("div", { class: "actions" },
+      h("button", { class: "btn primary", onclick: copy }, "Copy"),
+      h("button", { class: "btn", onclick: () => downloadText(`phonedeck-deck-${new Date().toISOString().slice(0, 10)}.json`, text) }, "Download file"),
+      h("button", { class: "btn", onclick: closeSheet }, "Close")),
+  ], { label: "Export deck" });
+}
+
+function actionRefs(action, out = []) {
+  if (!action || typeof action !== "object") return out;
+  if ((action.type === "app" || action.type === "command") && typeof action.value === "string") {
+    out.push([action.type, action.value]);
+  }
+  for (const step of Array.isArray(action.steps) ? action.steps : []) actionRefs(step && (step.action || step), out);
+  for (const state of Array.isArray(action.states) ? action.states : []) actionRefs(state && state.action, out);
+  return out;
+}
+
+async function importProfile(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { toast("That is not valid JSON", "error"); return; }
+  if (!data || typeof data !== "object" || !Array.isArray(data.pages) || !Array.isArray(data.buttons)) {
+    toast("That file is not a PhoneDeck deck profile", "error");
+    return;
+  }
+  const missing = new Set();
+  for (const button of data.buttons) {
+    for (const [kind, value] of actionRefs(button && button.action)) {
+      const list = kind === "app" ? (S.cfg.apps || []) : (S.cfg.commands || []);
+      if (!list.some((entry) => entry.id === value)) missing.add(`${kind} “${value}”`);
+    }
+  }
+  if (missing.size) {
+    toast(`Add ${[...missing].join(", ")} on this laptop first`, "error");
+    return;
+  }
+  const yes = await confirmDialog({
+    title: "Import this deck?",
+    body: `It replaces ${(S.cfg.pages || []).length} page(s) and ${(S.cfg.buttons || []).length} button(s). Apps, commands and pairing stay untouched, and the laptop keeps a backup first.`,
+    confirmLabel: "Import",
+  });
+  if (!yes) return;
+  if (await commit((l) => { l.pages = data.pages; l.buttons = data.buttons; })) {
+    S.page = S.cfg.pages[0]?.id || null;
+    pageHistory = [];
+    render();
+    toast("Deck imported", "success");
+  }
+}
+
+function openImportSheet() {
+  const area = h("textarea", { class: "deck-profile-text", rows: "12", spellcheck: "false",
+    placeholder: "Paste a PhoneDeck deck profile here" });
+  const file = h("input", { type: "file", accept: "application/json,.json", hidden: true });
+  file.onchange = async () => {
+    const chosen = file.files && file.files[0];
+    if (!chosen) return;
+    try { area.value = await chosen.text(); }
+    catch { toast("Could not read that file", "error"); }
+  };
+  const run = () => {
+    const text = area.value.trim();
+    if (!text) { toast("Paste a deck profile first", "error"); return; }
+    importProfile(text);
+  };
+  openSheet([
+    h("h2", {}, "Import deck"),
+    h("p", { class: "helper-text" }, "Choose a JSON file or paste a profile. It cannot add apps, commands, capabilities or devices."),
+    h("div", { class: "actions" },
+      h("button", { class: "btn", onclick: () => file.click() }, "Choose file"),
+      h("button", { class: "btn primary", onclick: run }, "Import"),
+      h("button", { class: "btn", onclick: closeSheet }, "Cancel")),
+    file,
+    area,
+  ], { label: "Import deck" });
+}
+
+async function applyStarter(starter) {
+  const built = starter.build();
+  const yes = await confirmDialog({
+    title: `Use “${starter.name}”?`,
+    body: `This replaces ${(S.cfg.pages || []).length} page(s) and ${(S.cfg.buttons || []).length} button(s). The laptop keeps a backup of the current deck.`,
+    confirmLabel: "Use starter",
+  });
+  if (!yes) return;
+  if (await commit((l) => { l.pages = built.pages; l.buttons = built.buttons; })) {
+    S.page = built.pages[0].id;
+    pageHistory = [];
+    render();
+    toast(`“${starter.name}” is ready`, "success");
+  }
+}
+
+export function openDeckTools() {
+  if (!S.cfg) { toast("Not connected to the laptop", "error"); return; }
+  const cards = STARTERS.map((starter) => {
+    const built = starter.build();
+    return h("button", { class: "starter-card", onclick: () => applyStarter(starter) },
+      h("strong", {}, starter.name),
+      h("span", { class: "muted" }, starter.description),
+      h("span", { class: "starter-meta" }, `${built.pages.length} page${built.pages.length === 1 ? "" : "s"} · ${built.buttons.length} keys`));
+  });
+  openSheet([
+    h("h2", {}, "Deck tools"),
+    h("p", { class: "helper-text" }, "Start from a ready-made deck, or move your layout to another PhoneDeck laptop."),
+    h("div", { class: "starter-grid" }, cards),
+    h("div", { class: "actions" },
+      h("button", { class: "btn", onclick: openExportSheet }, "Export deck"),
+      h("button", { class: "btn", onclick: openImportSheet }, "Import deck"),
+      h("button", { class: "btn", onclick: closeSheet }, "Close")),
+    h("p", { class: "helper-text" }, "Profiles contain pages and buttons only. Apps, commands, devices and pairing tokens stay on this laptop."),
+  ], { label: "Deck tools" });
+}
+
 async function addPage() {
   const name = await textDialog({ title: "New page", label: "Page name", maxlength: 24, confirmLabel: "Add" });
   if (!name) return;
@@ -157,8 +482,47 @@ async function renamePage() {
 async function deletePage() {
   const page = S.cfg.pages.find((p) => p.id === S.page);
   if (!page) return;
-  const yes = await confirmDialog({ title: `Delete “${page.name}”?`, body: "The page and every button on it will be removed.", confirmLabel: "Delete page", danger: true });
-  if (yes) commit((l) => { l.pages = l.pages.filter((p) => p.id !== page.id); l.buttons = l.buttons.filter((b) => b.page !== page.id); });
+  const linked = (S.cfg.buttons || []).filter((b) => b.page !== page.id
+    && b.action && b.action.type === "page" && b.action.value === page.id);
+  const extra = linked.length
+    ? ` This also removes ${linked.length} shortcut button${linked.length === 1 ? "" : "s"} on other pages that point here.`
+    : "";
+  const yes = await confirmDialog({
+    title: `Delete “${page.name}”?`,
+    body: `The page and every button on it will be removed.${extra}`,
+    confirmLabel: "Delete page", danger: true,
+  });
+  if (yes) commit((l) => {
+    l.pages = l.pages.filter((p) => p.id !== page.id);
+    l.buttons = l.buttons.filter((b) => b.page !== page.id
+      && !(b.action && b.action.type === "page" && b.action.value === page.id));
+  });
+}
+
+async function movePage(dir) {
+  const index = (S.cfg.pages || []).findIndex((p) => p.id === S.page);
+  const target = index + dir;
+  if (index < 0 || target < 0 || target >= S.cfg.pages.length) return;
+  commit((l) => {
+    const [page] = l.pages.splice(index, 1);
+    l.pages.splice(target, 0, page);
+  });
+}
+
+async function duplicatePage() {
+  const source = S.cfg.pages.find((p) => p.id === S.page);
+  if (!source || S.cfg.pages.length >= 12) return;
+  const index = S.cfg.pages.indexOf(source);
+  const id = "p_" + rand();
+  const name = `${source.name} copy`.slice(0, 24);
+  const page = { id, name };
+  const buttons = (S.cfg.buttons || []).filter((b) => b.page === source.id).map((b) => ({
+    ...structuredClone(b), id: uid("b"), page: id,
+  }));
+  if (await commit((l) => { l.pages.splice(index + 1, 0, page); l.buttons.push(...buttons); })) {
+    S.page = id;
+    render();
+  }
 }
 
 async function editTriggers() {
@@ -321,12 +685,25 @@ function openEditor(existing) {
   const typeSel = h("select", { id: "ed-type" }, TYPES.map(([v, t]) => h("option", { value: v, selected: d.action.type === v }, t)));
   const valSel = h("select", { "aria-label": "Which one" });
   const macroBox = h("div", { class: "macro-builder", hidden: true });
+  const toggleBox = h("div", { class: "toggle-builder", hidden: true });
   let steps = d.action.type === "macro" && Array.isArray(d.action.steps)
     ? d.action.steps.map((s) => ({
         action: { type: (s.action || s).type, value: (s.action || s).value },
         delay: Math.max(0, Math.min(5000, Number(s.delay) || 0)),
       }))
     : [];
+  let toggleStates = d.action.type === "toggle" && Array.isArray(d.action.states) && d.action.states.length === 2
+    ? d.action.states.map((raw) => {
+        const s = raw && typeof raw === "object" ? raw : {};
+        const inner = s.action && typeof s.action === "object" ? s.action : {};
+        return {
+          action: { type: inner.type || "media", value: inner.value || "" },
+          label: s.label || "", icon: s.icon || "", color: s.color || "",
+        };
+      })
+    : null;
+  const conf = h("input", { type: "checkbox", checked: d.confirm });
+  const confField = h("div", { class: "field" }, h("label", { class: "check" }, conf, "Ask before running"));
 
   const optionsFor = (type) => {
     if (type === "media") return MEDIA;
@@ -340,6 +717,80 @@ function openEditor(existing) {
     }
     return [];
   };
+  const pageOptions = () => {
+    const currentTarget = d.action.type === "page" ? d.action.value : "";
+    return (S.cfg.pages || [])
+      .filter((p) => p.id !== d.page || p.id === currentTarget)
+      .map((p) => [p.id, p.id === d.page ? `${p.name} (this page)` : p.name]);
+  };
+
+  function renderToggle() {
+    if (!toggleStates) {
+      toggleStates = [0, 1].map(() => ({
+        action: { type: "media", value: "" }, label: "", icon: "", color: "",
+      }));
+    }
+    const cards = toggleStates.map((state, i) => {
+      const type = h("select", { "aria-label": `State ${i + 1} action` },
+        STEP_TYPES.map(([v, t]) => h("option", { value: v, selected: state.action.type === v }, t)));
+      const choice = h("select", { "aria-label": `State ${i + 1} choice` });
+      const paintChoices = () => {
+        const opts = optionsFor(state.action.type).filter(([v]) => v !== "");
+        choice.replaceChildren(...[["", "Choose an action"], ...opts]
+          .map(([v, n]) => h("option", { value: v }, n)));
+        choice.value = opts.some(([v]) => v === state.action.value) ? state.action.value : "";
+      };
+      type.onchange = () => {
+        state.action = { type: type.value, value: "" };
+        renderToggle();
+        if (type.value === "sound" && !soundsCache) ensureSounds().then(renderToggle);
+      };
+      choice.onchange = () => { state.action.value = choice.value; };
+      paintChoices();
+      if (state.action.type === "sound" && !soundsCache) ensureSounds().then(renderToggle);
+
+      const labelInput = h("input", { type: "text", maxlength: 24, value: state.label,
+        placeholder: "Same as button label", "aria-label": `State ${i + 1} label` });
+      labelInput.oninput = () => { state.label = labelInput.value; };
+      const iconInput = h("input", { type: "text", maxlength: 8, value: state.icon,
+        placeholder: "Same as button icon", "aria-label": `State ${i + 1} icon` });
+      iconInput.oninput = () => { state.icon = iconInput.value; };
+      const colourButtons = COLORS.map((c) => {
+        const swatch = h("button", { class: "swatch", type: "button", "aria-label": `State ${i + 1} colour ${c}` });
+        swatch.dataset.color = c;
+        swatch.style.background = c;
+        return swatch;
+      });
+      const paintColours = () => {
+        for (const swatch of colourButtons) {
+          swatch.setAttribute("aria-pressed", String(swatch.dataset.color === state.color));
+        }
+      };
+      for (const swatch of colourButtons) {
+        swatch.onclick = () => {
+          state.color = state.color === swatch.dataset.color ? "" : swatch.dataset.color;
+          paintColours();
+        };
+      }
+      paintColours();
+      const clearColour = h("button", { class: "btn small", type: "button",
+        onclick: () => { state.color = ""; paintColours(); } }, "Same as button");
+
+      return h("div", { class: "toggle-state" },
+        h("div", { class: "toggle-state-head" },
+          h("strong", {}, `State ${i + 1}`),
+          h("span", { class: "muted" }, i === 0 ? "before the first press" : "after the first press")),
+        h("div", { class: "field" }, h("label", {}, "Label override"), labelInput),
+        h("div", { class: "field" }, h("label", {}, "Icon override"), iconInput),
+        h("div", { class: "field" },
+          h("span", { class: "lab" }, "Colour override"),
+          h("div", { class: "row-wrap" }, colourButtons, clearColour)),
+        h("div", { class: "field" }, h("span", { class: "lab" }, "Action"), type, choice));
+    });
+    toggleBox.replaceChildren(
+      h("p", { class: "helper-text" }, "The deck starts on state 1. Each press runs the other state, and every phone sees the change."),
+      h("div", { class: "toggle-states" }, cards));
+  }
 
   function renderSteps() {
     const rows = steps.map((step, i) => {
@@ -394,39 +845,82 @@ function openEditor(existing) {
 
   const fill = () => {
     const t = typeSel.value;
-    const isMacro = t === "macro";
-    valSel.hidden = isMacro;
+    const isMacro = t === "macro", isToggle = t === "toggle";
+    const isPage = t === "page", isBack = t === "page_back";
+    valSel.hidden = isMacro || isToggle || isBack;
     macroBox.hidden = !isMacro;
+    toggleBox.hidden = !isToggle;
+    confField.hidden = isPage || isBack;
+    if (confField.hidden) conf.checked = false;
     if (isMacro) {
       if (!steps.length) steps.push({ action: { type: "media", value: "play-pause" }, delay: 0 });
       renderSteps();
       return;
     }
-    const opts = optionsFor(t);
+    if (isToggle) {
+      renderToggle();
+      return;
+    }
+    if (isBack) {
+      valSel.replaceChildren();
+      return;
+    }
+    const opts = isPage ? pageOptions() : optionsFor(t);
     valSel.replaceChildren(...opts.map(([v, n]) => h("option", { value: v }, n)));
     valSel.value = t === d.action.type && opts.some((o) => o[0] === d.action.value) ? d.action.value : (opts[0] ? opts[0][0] : "");
   };
   typeSel.onchange = () => { d.action = { type: typeSel.value, value: "" }; fill(); };
   fill();
-  const conf = h("input", { type: "checkbox", checked: d.confirm });
 
   const save = () => {
-    const nd = { ...d, label: label.value.trim(), icon: ico.value.trim() || "⭐", color, confirm: conf.checked };
-    if (typeSel.value === "macro") {
+    const t = typeSel.value;
+    const nd = { ...d, label: label.value.trim(), icon: ico.value.trim() || "⭐", color,
+      confirm: confField.hidden ? false : conf.checked };
+    if (t === "macro") {
       if (!steps.length) { toast("Add at least one step", "error"); return; }
       if (steps.some((s) => !s.action || !s.action.value)) { toast("Pick an action for every step", "error"); return; }
       nd.action = { type: "macro", steps: steps.map((s) => ({
         action: { type: s.action.type, value: s.action.value },
         delay: Math.max(0, Math.min(5000, Number(s.delay) || 0)),
       })) };
+    } else if (t === "toggle") {
+      if (!toggleStates || toggleStates.some((s) => !s.action || !s.action.value)) {
+        toast("Choose an action for both toggle states", "error");
+        return;
+      }
+      nd.action = { type: "toggle", states: toggleStates.map((state) => {
+        const clean = { action: { type: state.action.type, value: state.action.value } };
+        const stateLabel = (state.label || "").trim();
+        const stateIcon = (state.icon || "").trim();
+        if (stateLabel) clean.label = stateLabel;
+        if (stateIcon) clean.icon = stateIcon;
+        if (state.color) clean.color = state.color;
+        return clean;
+      }) };
+    } else if (t === "page") {
+      if (!valSel.value) { toast("Create another page first", "error"); return; }
+      nd.action = { type: "page", value: valSel.value };
+    } else if (t === "page_back") {
+      nd.action = { type: "page_back" };
     } else {
       if (!valSel.value) { toast("Pick what this button does", "error"); return; }
-      nd.action = { type: typeSel.value, value: valSel.value };
+      nd.action = { type: t, value: valSel.value };
     }
     delete nd.icon_url;
     if (iconRef.value.trim()) nd.icon_ref = iconRef.value.trim();
     else delete nd.icon_ref;
     commit((l) => { const i = l.buttons.findIndex((b) => b.id === nd.id); if (i >= 0) l.buttons[i] = nd; else l.buttons.push(nd); });
+  };
+  const duplicate = async () => {
+    const copy = structuredClone(d);
+    copy.id = uid("b");
+    copy.label = `${d.label || "Button"} copy`.slice(0, 24);
+    delete copy.icon_url;
+    const ok = await commit((l) => {
+      const at = l.buttons.findIndex((b) => b.id === d.id);
+      if (at >= 0) l.buttons.splice(at + 1, 0, copy);
+    });
+    if (ok) openEditor(copy);
   };
   const move = (dir) => commit((l) => {
     const same = l.buttons.map((b, i) => [b, i]).filter(([b]) => b.page === d.page);
@@ -449,11 +943,12 @@ function openEditor(existing) {
       iconRef,
       h("p", { class: "helper-text" }, "Theme icon name or absolute image path. Leave blank to use the app's system icon automatically.")),
     h("div", { class: "field" }, h("span", { class: "lab" }, "Colour"), h("div", { class: "row-wrap" }, swatches)),
-    h("div", { class: "field" }, h("label", { for: "ed-type" }, "What it does"), typeSel, valSel, macroBox),
-    h("div", { class: "field" }, h("label", { class: "check" }, conf, "Ask before running")),
+    h("div", { class: "field" }, h("label", { for: "ed-type" }, "What it does"), typeSel, valSel, macroBox, toggleBox),
+    confField,
     h("div", { class: "actions" },
       h("button", { class: "btn primary", onclick: save }, "Save"),
-      existing ? [h("button", { class: "btn", onclick: () => move(-1) }, "Move earlier"), h("button", { class: "btn", onclick: () => move(1) }, "Move later"),
+      existing ? [h("button", { class: "btn", onclick: duplicate }, "Duplicate"),
+                  h("button", { class: "btn", onclick: () => move(-1) }, "Move earlier"), h("button", { class: "btn", onclick: () => move(1) }, "Move later"),
                   h("button", { class: "btn danger", onclick: remove }, "Delete")] : [],
       h("button", { class: "btn", onclick: closeSheet }, "Cancel")),
   ], { label: existing ? "Edit button" : "New button" });
@@ -466,7 +961,12 @@ function render() {
   if (!S.cfg) { root.replaceChildren(plainHead, skeleton(56), skeleton(160), skeleton(180)); return; }
   const pages = S.cfg.pages || [];
   if (!pages.length) {
-    root.replaceChildren(plainHead, h("div", { class: "card empty" }, h("strong", {}, "No pages configured"), "Add a page to start building your deck."));
+    root.replaceChildren(plainHead, h("div", { class: "card empty" },
+      h("strong", {}, "No pages configured"),
+      h("p", {}, "Use a ready-made starter deck, import a deck profile, or start with one blank page."),
+      h("div", { class: "actions", style: "justify-content:center" },
+        h("button", { class: "btn primary", onclick: openDeckTools }, "Choose a starter deck"),
+        h("button", { class: "btn", onclick: addPage }, icon("plus"), "Blank page"))));
     return;
   }
   if (!pages.some((p) => p.id === S.page)) S.page = pages[0].id;
@@ -484,7 +984,7 @@ function render() {
   });
   if (editing) chips.push(h("button", { onclick: addPage }, icon("plus"), "Page"));
   const tiles = S.cfg.buttons.filter((b) => b.page === S.page).map((b) => {
-    const tile = deckTile(b, editing ? () => openEditor(b) : undefined);
+    const tile = deckTile(b, editing ? () => openEditor(b) : tapButton);
     if (editing) attachDrag(tile, b);
     return tile;
   });
@@ -498,10 +998,17 @@ function render() {
     title: isFocus() ? "Exit full-screen deck" : "Full-screen landscape deck",
     onclick: toggleFocus,
   }, icon(isFocus() ? "close" : "expand"), isFocus() ? "Exit" : "Focus");
-  const actions = h("div", { class: "deck-actions" }, focus, toggle);
+  const tools = h("button", { class: "btn small icon-only", onclick: openDeckTools,
+    title: "Deck tools: starter decks, import and export", "aria-label": "Deck tools" }, icon("gear"));
+  const actions = h("div", { class: "deck-actions" }, tools, focus, toggle);
   const editbar = editing ? h("div", { class: "deck-editbar" },
     h("button", { class: "btn small", onclick: renamePage }, "Rename"),
     h("button", { class: "btn small", onclick: editTriggers }, "Triggers"),
+    pages.length > 1 ? h("button", { class: "btn small", disabled: index === 0, title: "Move page earlier",
+      "aria-label": "Move page earlier", onclick: () => movePage(-1) }, "←") : null,
+    pages.length > 1 ? h("button", { class: "btn small", disabled: index === pages.length - 1,
+      title: "Move page later", "aria-label": "Move page later", onclick: () => movePage(1) }, "→") : null,
+    pages.length < 12 ? h("button", { class: "btn small", onclick: duplicatePage }, "Duplicate page") : null,
     pages.length > 1 ? h("button", { class: "btn small danger", onclick: deletePage }, "Delete page") : null,
     h("span", { class: "muted drag-hint" }, "Long-press a key to drag it")) : null;
   root.replaceChildren(...[

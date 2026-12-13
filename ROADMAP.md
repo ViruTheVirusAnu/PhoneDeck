@@ -63,6 +63,17 @@
 - [x] Multi-action buttons: up to 10 validated steps with per-step delays
 - [ ] Manual fan duty cycle or reversal (not exposed by `hp-wmi` on this laptop)
 
+## V2.8 — Deck Workflows
+- [x] Adaptive focus grid based on key count and screen aspect
+- [x] Page keys and folder-style back keys with visit history
+- [x] Page duplicate/reorder and button duplicate in the editor
+- [x] Shared two-state toggle keys with per-state label, icon and colour
+- [x] Starter decks built only from existing allowlisted apps and commands
+- [x] Portable deck profile export/import (pages and buttons only)
+- [x] Android keep-screen-on while the deck is open
+- [ ] On-device verification of the Deck portrait and Focus landscape layouts
+- [ ] Release the 2.8.0 server tag and Android APK
+
 ## V3 — Product Architecture
 - [x] Modular backend (thin server, registry/session split)
 - [ ] Versioned API

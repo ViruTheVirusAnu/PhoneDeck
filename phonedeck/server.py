@@ -22,6 +22,7 @@ from .connections import Connections
 from .hub import StateHub
 from .registry import REGISTRY
 from .session import Disconnected, Services, Session
+from .toggles import ToggleStore
 
 log = logging.getLogger("phonedeck")
 WEB_DIR = Path(__file__).parent / "web"
@@ -32,6 +33,7 @@ app = FastAPI(title="PhoneDeck", docs_url=None, redoc_url=None, openapi_url=None
 state = {"cfg": cfgmod.load_config()}
 auth = Auth(cfgmod.DEVICES_FILE)
 connections = Connections()
+toggles = ToggleStore()
 
 
 def has_page_triggers(cfg):
@@ -51,11 +53,17 @@ async def poll_active_window():
     return await activewindow.get_active_window()
 
 
+async def poll_toggles():
+    """Shared two-state key state. In memory only; a restart resets it to state 1."""
+    return toggles.snapshot(state["cfg"])
+
+
 hub = StateHub({
     "now_playing": lambda: media.now_playing(state["cfg"]),
     "volume": system.get_volume,
     "system_stats": system.get_system_stats,
     "active_window": poll_active_window,
+    "toggles": poll_toggles,
 })
 
 
@@ -67,7 +75,7 @@ async def devices_changed(*_):
 services = Services(auth=auth, connections=connections, hub=hub, registry=REGISTRY,
                     get_config=lambda: state["cfg"], public_view=cfgmod.public_view,
                     host_name=os.environ.get("PHONEDECK_HOST_NAME") or socket.gethostname(),
-                    version=__version__, on_presence=devices_changed)
+                    version=__version__, on_presence=devices_changed, toggles=toggles)
 
 
 # ---------- network guard ----------
@@ -181,6 +189,7 @@ async def put_layout(request: Request):
     new_cfg = {**cfg, **clean, "layout_rev": cfg["layout_rev"] + 1}
     cfgmod.save_config(new_cfg)  # backs up the previous file first
     state["cfg"] = new_cfg
+    toggles.sync(new_cfg)
     view = cfgmod.public_view(new_cfg)
     await connections.broadcast({"type": "config", "config": view})  # other phones update live
     return {"config": view}
@@ -212,6 +221,7 @@ async def create_app(request: Request):
         return JSONResponse({"error": str(e)}, status_code=400)
     cfgmod.save_config(new_cfg)
     state["cfg"] = new_cfg
+    toggles.sync(new_cfg)
     view = cfgmod.public_view(new_cfg)
     await connections.broadcast({"type": "config", "config": view})
     return {"ok": True, "app": clean, "config": view}
@@ -230,6 +240,7 @@ async def update_app(app_id: str, request: Request):
         return JSONResponse({"error": str(e)}, status_code=400)
     cfgmod.save_config(new_cfg)
     state["cfg"] = new_cfg
+    toggles.sync(new_cfg)
     view = cfgmod.public_view(new_cfg)
     await connections.broadcast({"type": "config", "config": view})
     return {"ok": True, "app": clean, "config": view}
@@ -244,6 +255,7 @@ async def delete_app(app_id: str, request: Request):
         raise HTTPException(status_code=404, detail=f"No application has id '{app_id}'")
     cfgmod.save_config(new_cfg)
     state["cfg"] = new_cfg
+    toggles.sync(new_cfg)
     view = cfgmod.public_view(new_cfg)
     await connections.broadcast({"type": "config", "config": view})
     return {"ok": True, "deleted": app_id, "config": view}
@@ -305,6 +317,7 @@ async def create_command(request: Request):
         return JSONResponse({"error": str(e)}, status_code=400)
     cfgmod.save_config(new_cfg)
     state["cfg"] = new_cfg
+    toggles.sync(new_cfg)
     view = cfgmod.public_view(new_cfg)
     await connections.broadcast({"type": "config", "config": view})
     return {"ok": True, "command": clean, "config": view}
@@ -323,6 +336,7 @@ async def update_command(command_id: str, request: Request):
         return JSONResponse({"error": str(e)}, status_code=400)
     cfgmod.save_config(new_cfg)
     state["cfg"] = new_cfg
+    toggles.sync(new_cfg)
     view = cfgmod.public_view(new_cfg)
     await connections.broadcast({"type": "config", "config": view})
     return {"ok": True, "command": clean, "config": view}
@@ -337,6 +351,7 @@ async def delete_command(command_id: str, request: Request):
         raise HTTPException(status_code=404, detail=f"No command has id '{command_id}'")
     cfgmod.save_config(new_cfg)
     state["cfg"] = new_cfg
+    toggles.sync(new_cfg)
     view = cfgmod.public_view(new_cfg)
     await connections.broadcast({"type": "config", "config": view})
     return {"ok": True, "deleted": command_id, "config": view}
@@ -398,6 +413,7 @@ def _commit_config(new_cfg):
     """Persist a config change made by an API endpoint and tell every phone."""
     cfgmod.save_config(new_cfg)
     state["cfg"] = new_cfg
+    toggles.sync(new_cfg)
     return cfgmod.public_view(new_cfg)
 
 
@@ -558,6 +574,7 @@ async def restore_backup(request: Request):
     migrated["layout_rev"] = state["cfg"].get("layout_rev", 1) + 1
     cfgmod.save_config(migrated)
     state["cfg"] = migrated
+    toggles.sync(migrated)
     view = cfgmod.public_view(migrated)
     await connections.broadcast({"type": "config", "config": view})
     return {"ok": True, "config": view}

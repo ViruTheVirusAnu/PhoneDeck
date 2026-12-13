@@ -15,12 +15,13 @@ import contextlib
 import json
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable
 
 from . import levels
 from . import protocol as P
 from .errors import ActionError
+from .toggles import ToggleStore
 
 log = logging.getLogger("phonedeck.session")
 audit = logging.getLogger("phonedeck.audit")
@@ -46,6 +47,7 @@ class Services:
     version: str = ""
     on_presence: Any = None            # async callable(device_id): a phone connected or disconnected
     max_sockets: int = 4               # per-phone limit: a burst of tabs cannot exhaust the server
+    toggles: ToggleStore = field(default_factory=ToggleStore)  # shared two-state key state
 
 
 class Session:
@@ -199,7 +201,11 @@ class Session:
         """Run actions off the read loop. A multi-action delay must not look like a dead phone."""
         async with self._action_lock:
             try:
-                await self._run_action(*self._to_action(kind, msg), msg=msg)
+                action, source, button = self._to_action(kind, msg)
+                if button is not None and action.get("type") == "toggle":
+                    await self._run_toggle(button, action, source, msg)
+                else:
+                    await self._run_action(action, source, msg=msg)
                 await self._reply(rid)
             except ActionError as e:
                 audit.warning("device=%s message=%s refused: %s (%s)", self.device_id, kind, e, e.code)
@@ -218,20 +224,20 @@ class Session:
                 raise ActionError("That button no longer exists. Reload the page", "not_found")
             if button.get("confirm") and msg.get("confirmed") is not True:
                 raise ActionError("This button needs confirmation", "confirm_required")
-            return button["action"], f"button {button['id']}"
+            return button["action"], f"button {button['id']}", button
         if kind == "media":
-            return {"type": "media", "value": msg.get("value")}, "media"
+            return {"type": "media", "value": msg.get("value")}, "media", None
         if kind == "volume":
             if "level" in msg:
-                return {"type": "volume_set", "level": msg["level"]}, "volume slider"
-            return {"type": "volume", "value": msg.get("value")}, "volume"
+                return {"type": "volume_set", "level": msg["level"]}, "volume slider", None
+            return {"type": "volume", "value": msg.get("value")}, "volume", None
         if kind == "sound":
-            return {"type": "sound", "value": msg.get("value") or msg.get("sound")}, "sound"
+            return {"type": "sound", "value": msg.get("value") or msg.get("sound")}, "sound", None
         if kind == "macro":
-            return {"type": "macro", "steps": msg.get("steps", [])}, "macro"
+            return {"type": "macro", "steps": msg.get("steps", [])}, "macro", None
         if "command" in msg:
-            return {"type": "command", "value": msg.get("command")}, "launch command"
-        return {"type": "app", "value": msg.get("app")}, "launch"      # kind == "launch"
+            return {"type": "command", "value": msg.get("command")}, "launch command", None
+        return {"type": "app", "value": msg.get("app")}, "launch", None      # kind == "launch"
 
     @staticmethod
     def _action_keys(action):
@@ -246,6 +252,11 @@ class Session:
             for step in action.get("steps", []):
                 keys |= Session._action_keys(step.get("action") if isinstance(step, dict) else None)
             return keys
+        if kind == "toggle":
+            keys = set()
+            for state in action.get("states", []):
+                keys |= Session._action_keys(state.get("action") if isinstance(state, dict) else None)
+            return keys
         return set()
 
     def _needs_confirmation(self, action, cfg):
@@ -257,7 +268,7 @@ class Session:
                    for b in cfg.get("buttons", []) if isinstance(b, dict))
 
     def _caps_needed(self, action, cfg):
-        """A macro needs every capability its individual steps need."""
+        """A macro or toggle needs every capability its individual actions need."""
         if not isinstance(action, dict):
             return set()
         kind = action.get("type")
@@ -270,7 +281,29 @@ class Session:
         if kind == "macro":
             for step in action.get("steps", []):
                 caps |= self._caps_needed(step.get("action") if isinstance(step, dict) else None, cfg)
+        if kind == "toggle":
+            for state in action.get("states", []):
+                caps |= self._caps_needed(state.get("action") if isinstance(state, dict) else None, cfg)
         return caps
+
+    async def _run_toggle(self, button, action, source, msg):
+        """Run the next state and update the shared state only after it succeeds."""
+        cfg = self.s.get_config()
+        try:
+            clean = self.s.registry.validate(action, cfg)
+        except ValueError as e:
+            raise ActionError(str(e), "bad_request")
+        states = clean.get("states")
+        if clean.get("type") != "toggle" or not isinstance(states, list) or len(states) != 2:
+            raise ActionError("That button is not a valid toggle", "bad_request")
+        if not self.s.auth.has_device(self.device_id):
+            raise ActionError("This phone is no longer paired", "revoked")
+        async with self.s.toggles.lock:
+            new_state = 1 - self.s.toggles.state(button["id"])
+            selected = states[new_state]["action"]
+            await self._run_action(selected, f"{source} state {new_state + 1}", msg=msg)
+            self.s.toggles.set(button["id"], new_state)
+            self.s.hub.poke()
 
     async def _run_action(self, action, source, msg=None):
         cfg = self.s.get_config()

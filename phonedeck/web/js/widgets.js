@@ -435,19 +435,23 @@ export async function pressButton(b, el) {
   }
   perform({ type: "press", id: b.id, ...(b.confirm ? { confirmed: true } : {}) }, el);
 }
-/** A tile/app icon chip: real image when the laptop resolved one, emoji otherwise. */
-export function iconChip(item, fallback = "🚀") {
-  const chip = h("span", { class: "ico-chip" });
+function paintChip(chip, item, fallback = "🚀") {
+  chip.replaceChildren();
   if (item && item.icon_url) {
     const img = h("img", { class: "ico-img", src: item.icon_url, alt: "", loading: "lazy", decoding: "async", draggable: "false" });
     img.addEventListener("error", () => {
       img.remove();
-      chip.textContent = item.icon || fallback;
+      chip.textContent = (item && item.icon) || fallback;
     });
     chip.append(img);
   } else {
     chip.textContent = (item && item.icon) || fallback;
   }
+}
+/** A tile/app icon chip: real image when the laptop resolved one, emoji otherwise. */
+export function iconChip(item, fallback = "🚀") {
+  const chip = h("span", { class: "ico-chip" });
+  paintChip(chip, item, fallback);
   return chip;
 }
 function actionText(action) {
@@ -456,6 +460,12 @@ function actionText(action) {
     const n = Array.isArray(a.steps) ? a.steps.length : 0;
     return n ? `Multi-action (${n} step${n === 1 ? "" : "s"})` : "Multi-action";
   }
+  if (a.type === "toggle") {
+    const labels = (Array.isArray(a.states) ? a.states : []).map((s) => s && s.label).filter(Boolean);
+    return labels.length === 2 ? `${labels[0]} / ${labels[1]}` : "Toggle";
+  }
+  if (a.type === "page") return "Switch page";
+  if (a.type === "page_back") return "Back";
   return a.value || a.type || "Button";
 }
 
@@ -467,15 +477,30 @@ export function deckTile(b, onTap) {
     iconChip(b, b.icon), h("span", { class: "lbl" }, text), h("span", { class: "tile-state", "aria-hidden": "true" }),
     macroCount ? h("span", { class: "tile-tag", "aria-hidden": "true" }, `${macroCount}×`) : null);
   const toggle = (a.type === "media" && a.value === "play-pause") || (a.type === "volume" && a.value === "mute");
-  if (toggle) t.setAttribute("aria-pressed", "false");
-  if (toggle) t.classList.add("is-toggle");
+  if (toggle || a.type === "toggle") t.setAttribute("aria-pressed", "false");
+  if (toggle || a.type === "toggle") t.classList.add("is-toggle");
   if (a.type === "volume") {
     t.append(h("span", { class: "tile-meter", "aria-hidden": "true" }, h("i")));
   }
   t.style.setProperty("--c", b.color);
+  let paintedState = -1;
   register(t, () => {
     const np = S.np || {};
     const vol = S.vol;
+    if (a.type === "toggle") {
+      const on = Boolean(S.toggles && S.toggles[b.id]);
+      if (paintedState !== (on ? 1 : 0)) {
+        paintedState = on ? 1 : 0;
+        const state = Array.isArray(a.states) ? a.states[on ? 1 : 0] : null;
+        const label = (state && state.label) || b.label || "Toggle";
+        t.querySelector(".lbl").textContent = label;
+        paintChip(t.querySelector(".ico-chip"), state && state.icon ? { icon: state.icon } : b, b.icon);
+        t.style.setProperty("--c", (state && state.color) || b.color);
+        t.setAttribute("aria-label", `${label} (${on ? "on" : "off"})`);
+      }
+      t.classList.toggle("is-active", on);
+      t.setAttribute("aria-pressed", String(on));
+    }
     if (a.type === "media" && a.value === "play-pause") {
       const playing = np.status === "Playing";
       t.classList.toggle("is-active", playing);

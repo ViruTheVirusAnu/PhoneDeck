@@ -344,6 +344,33 @@ esac
             # Deck: long-press drag must reorder buttons without opening the editor.
             page.click("#nav button[data-screen=deck]")
             page.wait_for_selector("#screen-deck:not([hidden])", timeout=5000)
+
+            # Deck tools: starter decks must be visible, and export must produce a portable profile.
+            page.click("#screen-deck button[aria-label='Deck tools']")
+            page.wait_for_selector("#sheet .starter-card", timeout=5000)
+            assert page.locator("#sheet .starter-card").count() == 3, "expected three starter decks"
+            page.wait_for_selector("#toast:not(.show)", timeout=6000)   # keep the previous scene toast out of the shot
+            deck_tools_shot = Path(tempfile.gettempdir()) / "phonedeck-deck-tools.png"
+            page.locator("#sheet").screenshot(path=str(deck_tools_shot))
+            page.click("#sheet button:has-text('Export deck')")
+            page.wait_for_selector("#sheet .deck-profile-text", timeout=5000)
+            exported = page.locator("#sheet .deck-profile-text").input_value()
+            assert '"kind": "deck-profile"' in exported and '"icon_url"' not in exported
+            page.click("#sheet button:has-text('Close')")
+            page.wait_for_selector("#sheet", state="hidden", timeout=5000)
+
+            # Import the exported profile back: the laptop must validate it like any other layout.
+            page.click("#screen-deck button[aria-label='Deck tools']")
+            page.wait_for_selector("#sheet .starter-card", timeout=5000)
+            page.click("#sheet button:has-text('Import deck')")
+            page.wait_for_selector("#sheet .deck-profile-text", timeout=5000)
+            page.fill("#sheet .deck-profile-text", exported)
+            page.click("#sheet button:has-text('Import')")
+            page.wait_for_selector("#dialog:not([hidden])", timeout=5000)
+            page.click("#dialog button:has-text('Import')")
+            page.wait_for_selector("#sheet", state="hidden", timeout=5000)
+            page.wait_for_selector("#toast.show >> text=Deck imported", timeout=5000)
+
             page.click("#screen-deck button:has-text('Edit deck')")
             tiles = page.locator("#screen-deck .grid .tile[data-button-id]")
             page.wait_for_timeout(300)
@@ -383,29 +410,99 @@ esac
             page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
             combo = page.locator("#screen-deck .grid .tile", has_text="Combo")
             assert combo.locator(".tile-tag").inner_text() == "2×", "macro tile must show its step count"
+
+            # Pages: add a second page, a page key on Main, a back key on More, and a toggle key.
+            page.click("#screen-deck .page-rail button:has-text('Page')")
+            page.wait_for_selector("#dialog:not([hidden])", timeout=5000)
+            page.fill("#dlg-input", "More")
+            page.click("#dialog button:has-text('Add')")
+            page.wait_for_selector("#screen-deck .page-rail button:has-text('More')", timeout=5000)
+            page.click("#screen-deck .tile.add")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.select_option("#ed-type", "page_back")
+            page.fill("#ed-label", "Back")
+            page.click("#sheet .actions button.btn.primary")
+            page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+
+            page.locator("#screen-deck .page-rail button", has_text="Main").click()
+            page.wait_for_timeout(200)
+            page.click("#screen-deck .tile.add")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.select_option("#ed-type", "page")
+            page.select_option("#sheet select[aria-label='Which one']", label="More")
+            page.fill("#ed-label", "More page")
+            page.click("#sheet .actions button.btn.primary")
+            page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+
+            page.click("#screen-deck .tile.add")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.select_option("#ed-type", "toggle")
+            page.fill("#ed-label", "Vol toggle")
+            page.select_option("#sheet select[aria-label='State 1 action']", "volume")
+            page.select_option("#sheet select[aria-label='State 1 choice']", "up")
+            page.select_option("#sheet select[aria-label='State 2 action']", "volume")
+            page.select_option("#sheet select[aria-label='State 2 choice']", "down")
+            page.fill("#sheet input[aria-label='State 1 label']", "Vol up")
+            page.fill("#sheet input[aria-label='State 2 label']", "Vol down")
+            page.fill("#sheet input[aria-label='State 1 icon']", "🔊")
+            page.fill("#sheet input[aria-label='State 2 icon']", "🔇")
+            page.click("#sheet button[aria-label='State 2 colour #ff7a7a']")
+            toggle_shot = Path(tempfile.gettempdir()) / "phonedeck-toggle.png"
+            page.locator("#sheet select[aria-label='State 2 choice']").scroll_into_view_if_needed()
+            page.screenshot(path=str(toggle_shot))
+            page.click("#sheet .actions button.btn.primary")
+            page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+
             page.click("#screen-deck button:has-text('Done')")
+            page.wait_for_selector("#screen-deck button:has-text('Edit deck')", timeout=5000)
+            page.click("#screen-deck .grid .tile:has-text('More page')")
+            page.wait_for_function(
+                "() => document.querySelector('#screen-deck h1')?.textContent === 'More'", timeout=5000)
+            page.click("#screen-deck .grid .tile:has-text('Back')")
+            page.wait_for_function(
+                "() => document.querySelector('#screen-deck h1')?.textContent === 'Main'", timeout=5000)
+            page.wait_for_function(
+                "() => [...document.querySelectorAll('#screen-deck .grid .tile')]"
+                ".some(el => el.textContent.includes('Vol up') && el.querySelector('.ico-chip')?.textContent === '🔊'"
+                " && el.getAttribute('aria-pressed') === 'false')", timeout=5000)
+            page.locator("#screen-deck .grid .tile", has_text="Vol up").click()
+            page.wait_for_function(
+                "() => [...document.querySelectorAll('#screen-deck .grid .tile')]"
+                ".some(el => el.textContent.includes('Vol down') && el.querySelector('.ico-chip')?.textContent === '🔇'"
+                " && el.getAttribute('aria-pressed') === 'true'"
+                " && el.style.getPropertyValue('--c') === '#ff7a7a')", timeout=5000)
+            page.locator("#screen-deck .grid .tile", has_text="Vol down").click()
+            page.wait_for_function(
+                "() => [...document.querySelectorAll('#screen-deck .grid .tile')]"
+                ".some(el => el.textContent.includes('Vol up') && el.querySelector('.ico-chip')?.textContent === '🔊'"
+                " && el.getAttribute('aria-pressed') === 'false')", timeout=5000)
             page.wait_for_selector("#screen-deck button:has-text('Edit deck')", timeout=5000)
             page.click("#screen-deck .grid .tile:has-text('Combo')")
             page.wait_for_function(
                 "() => [...document.querySelectorAll('#screen-deck .grid .tile.ok')]"
                 ".some(el => el.textContent.includes('Combo'))", timeout=5000)
             page.wait_for_selector("#screen-deck button:has-text('Edit deck')", timeout=5000)
+            page.wait_for_timeout(1100)                 # let the green success checks fade for a clean screenshot
             deck_shot = Path(tempfile.gettempdir()) / "phonedeck-deck.png"
             page.screenshot(path=str(deck_shot))
             cols = page.locator("#screen-deck .grid").evaluate(
                 "el => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length")
             assert cols == 3, f"expected 3 portrait columns, got {cols}"
 
-            # Landscape focus: the deck takes over the phone as an 8-column key matrix.
+            # Landscape focus: the deck fills the phone and avoids dead slots.
             page.set_viewport_size({"width": 844, "height": 390})
             page.click("#screen-deck button:has-text('Focus')")
             page.wait_for_selector("body.deck-focus", timeout=5000)
             assert page.locator(".topbar").is_hidden(), "focus mode must hide the top bar"
             assert page.locator("#nav").is_hidden(), "focus mode must hide the nav"
             assert page.locator("#screen-deck .deck-strip").is_hidden(), "focus mode must hide the touch strip"
+            count = page.locator("#screen-deck .grid .tile[data-button-id]").count()
             cols = page.locator("#screen-deck .grid").evaluate(
                 "el => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length")
-            assert cols == 8, f"expected 8 landscape columns, got {cols}"
+            rows = -(-count // cols)
+            empty = rows * cols - count
+            assert cols <= 8, f"expected at most 8 landscape columns, got {cols}"
+            assert empty <= 1, f"adaptive grid left {empty} dead slots for {count} keys in {cols} columns"
             focus_shot = Path(tempfile.gettempdir()) / "phonedeck-deck-focus.png"
             page.screenshot(path=str(focus_shot))
             page.click("#screen-deck button:has-text('Exit')")
@@ -464,8 +561,11 @@ esac
             assert not errors, "browser errors: " + "; ".join(errors)
             browser.close()
 
-        print("UI smoke OK — five screens, live telemetry + graphs, fan Auto/Max, audio output/mixer/scenes, multi-action buttons, real icons, drag reorder, context triggers, landscape focus deck, live capabilities, app mixer + scenes, Party mode audio levels, Add app/command, Tools, no browser errors")
-        print(f"screenshot: {dashboard_shot} (dashboard), {cooling_shot} (cooling), {audio_shot} (audio), {graphs_shot} (graphs), {deck_shot} (deck), {macro_shot} (multi-action editor), {focus_shot} (landscape focus), {tools_shot} (mixer), {out} (apps) and {party_shot} (party)")
+        print("UI smoke OK — five screens, live telemetry + graphs, fan Auto/Max, audio output/mixer/scenes, multi-action buttons, page/back/toggle keys, starter decks + profile export, real icons, drag reorder, context triggers, adaptive landscape focus deck, live capabilities, app mixer + scenes, Party mode audio levels, Add app/command, Tools, no browser errors")
+        print(f"screenshot: {dashboard_shot} (dashboard), {cooling_shot} (cooling), {audio_shot} (audio), "
+              f"{graphs_shot} (graphs), {deck_shot} (deck), {macro_shot} (multi-action editor), {toggle_shot} "
+              f"(toggle editor), {deck_tools_shot} (deck tools), {focus_shot} (landscape focus), "
+              f"{tools_shot} (mixer), {out} (apps) and {party_shot} (party)")
     finally:
         server.terminate()
         try:

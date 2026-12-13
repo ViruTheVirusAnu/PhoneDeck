@@ -11,6 +11,9 @@ Status: **0.1.0 beta**. LAN-only. Android 8.0 (API 26) or newer.
 - Opens the existing PhoneDeck UI in a locked-down WebView.
 - Keeps the pairing token in the **Android Keystore** (AES-GCM), not in plain app data.
 - Blocks navigation away from the paired laptop and opens external links in the browser.
+- Has a remembered **Keep screen on** switch in the overflow menu while the deck is open. It uses
+  `FLAG_KEEP_SCREEN_ON` (no wake-lock permission) and clears when the app is paused or returns to the connect
+  screen.
 - Has no analytics, accounts, cloud relay, or camera permission.
 
 ## Install (no store)
@@ -98,7 +101,7 @@ workflow also refuses to publish if `versionName` does not match the tag.
 1. QR pairing (show a QR code in `phonedeck pair`, scan it with the app).
 2. mDNS/NSD discovery on the LAN.
 3. Demo mode with bundled sample data.
-4. `LICENSE`, privacy policy, screenshots, and store metadata.
+4. Screenshots and store metadata (the MIT license and privacy policy are already in the repository).
 5. Google Play closed testing only if mainstream reach becomes the goal.
 
 For the full public-release path, see [`../LAUNCH.md`](../LAUNCH.md). The data policy is in
