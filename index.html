@@ -1,0 +1,657 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>PhoneDeck — Your phone is the deck.</title>
+  <meta name="description" content="PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux: deck keys, audio mixer, live telemetry, Party mode, custom themes and haptics. Open source, no cloud, no account.">
+  <meta name="theme-color" content="#0d1117">
+  <link rel="canonical" href="https://viruthevirusanu.github.io/PhoneDeck/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="PhoneDeck — Your phone is the deck.">
+  <meta property="og:description" content="A LAN-only, open-source control deck for your Linux laptop. Deck keys, audio, telemetry, Party mode and haptics — no cloud, no account.">
+  <meta property="og:url" content="https://viruthevirusanu.github.io/PhoneDeck/">
+  <meta property="og:image" content="https://viruthevirusanu.github.io/PhoneDeck/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="PhoneDeck — Your phone is the deck.">
+  <meta name="twitter:description" content="A LAN-only, open-source control deck for your Linux laptop.">
+  <meta name="twitter:image" content="https://viruthevirusanu.github.io/PhoneDeck/assets/og.png">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script>document.documentElement.classList.replace('no-js', 'js');</script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="site-header" id="top">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="PhoneDeck home">
+        <img src="favicon.svg" width="32" height="32" alt="" class="brand-mark">
+        <span>PhoneDeck</span>
+      </a>
+      <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+        <span class="nav-toggle-bars" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#screens">Screenshots</a>
+        <a href="#demo">Preview</a>
+        <a href="#setup">Install</a>
+        <a href="#security">Security</a>
+        <a href="#faq">FAQ</a>
+        <a class="nav-ext" href="https://github.com/ViruTheVirusAnu/PhoneDeck" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
+      </nav>
+      <a class="btn btn-primary btn-sm header-cta" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.1.0/app-release.apk">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
+        Download APK
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- Hero -->
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="wrap hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> LAN-only · Linux + Android</p>
+          <h1 id="hero-title">Your phone is <span class="grad">the deck.</span></h1>
+          <p class="lede">PhoneDeck turns an Android phone into a touch control surface for your Linux desktop&nbsp;— deck keys, an audio mixer, live telemetry, Party mode and serious haptics. No cloud. No account. Just your Wi-Fi.</p>
+          <div class="hero-cta">
+            <a class="btn btn-primary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.1.0/app-release.apk">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
+              Download APK <span class="btn-tag">beta</span>
+            </a>
+            <a class="btn btn-secondary" href="#setup">Install on Linux</a>
+            <a class="btn btn-ghost" href="https://github.com/ViruTheVirusAnu/PhoneDeck" rel="noopener">View source <span aria-hidden="true">↗</span></a>
+          </div>
+          <ul class="hero-facts" aria-label="Highlights">
+            <li>LAN-only</li>
+            <li>PipeWire audio</li>
+            <li>KDE Plasma Wayland</li>
+            <li>MIT licensed</li>
+          </ul>
+          <p class="hero-fine">Free &amp; open source · Android app v0.1.0 (Android 8.0+) · web UI in any mobile browser</p>
+        </div>
+
+        <div class="hero-visual" aria-label="PhoneDeck phone screens">
+          <div class="hero-glow" aria-hidden="true"></div>
+          <div class="phone-stack">
+            <figure class="phone phone--back" aria-hidden="true">
+              <img src="assets/techno-deck.png" alt="" width="390" height="844">
+            </figure>
+            <figure class="phone phone--front">
+              <img src="assets/dashboard.png" alt="PhoneDeck dashboard on a phone showing laptop status, Party mode, system telemetry and cooling controls." width="390" height="844" fetchpriority="high">
+            </figure>
+            <span class="float-chip float-chip--a" aria-hidden="true"><span class="live-dot"></span> Connected on LAN</span>
+            <span class="float-chip float-chip--b" aria-hidden="true"><span class="chip-dot chip-dot--pink"></span> Beat haptics on</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section class="section" id="features" aria-labelledby="features-title">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">One phone, whole laptop</p>
+          <h2 id="features-title">A control room that fits in your hand.</h2>
+          <p>Everything you reach for while music is playing, now a few thumbs away — built to stay fast, private and out of the way.</p>
+        </div>
+
+        <div class="feature-grid" data-reveal>
+          <article class="feature feature--7 feature--deck">
+            <div class="feature-copy">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+              </span>
+              <h3>Deck engine with real depth</h3>
+              <p>Multi-page decks with folder and back keys. Buttons can fire media, volume, allowlisted apps and commands, two-state toggles, or multi-action sequences of up to ten steps. Add live display-only widgets for clock, date, CPU, volume and now playing.</p>
+              <ul class="tag-row" aria-label="Deck extras">
+                <li>Focus matrix</li>
+                <li>Starter decks</li>
+                <li>Drag to reorder</li>
+                <li>Portable profiles</li>
+              </ul>
+            </div>
+            <div class="mini-deck" aria-hidden="true">
+              <div class="key key--blue">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5.5v13l11-6.5-11-6.5Z"/></svg>
+                <span>Play / Pause</span>
+              </div>
+              <div class="key key--teal">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M16 9.5a4 4 0 0 1 0 5m2.5-7.5a7.5 7.5 0 0 1 0 10"/></svg>
+                <span>Volume up</span>
+              </div>
+              <div class="key key--pink">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="m16 9 5 6m0-6-5 6"/></svg>
+                <span>Mute</span>
+              </div>
+              <div class="key key--amber">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>
+                <span>Terminal</span>
+              </div>
+              <div class="key key--violet">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg>
+                <span>Now playing</span>
+              </div>
+              <div class="key key--green">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.8-4.4 4.3 1.1 6.1L12 17l-5.5 2.8 1.1-6.1L3.2 9.4l6.1-.8L12 3Z"/></svg>
+                <span>Combo · 2×</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feature feature--5 feature--audio">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M16 9.5a4 4 0 0 1 0 5m2.5-7.5a7.5 7.5 0 0 1 0 10"/></svg>
+            </span>
+            <h3>Audio Control Center</h3>
+            <p>Master volume, output device switching and a per-app PipeWire mixer. Mute everything at once, then save the mix as a scene and bring it back with one tap.</p>
+            <div class="mini-audio" aria-hidden="true">
+              <div class="mini-audio-top">
+                <span class="mini-pill"><span class="mini-note">♪</span> Built-in Audio Analog Stereo</span>
+                <span class="mini-num">42</span>
+              </div>
+              <div class="mini-slider"><span class="mini-slider-fill"></span><span class="mini-slider-knob"></span></div>
+              <div class="mini-audio-btns"><span>Down</span><span>Up</span><span>Mixer</span></div>
+            </div>
+          </article>
+
+          <article class="feature feature--5 feature--party">
+            <div class="party-glow" aria-hidden="true">
+              <span class="party-ring party-ring--3"></span>
+              <span class="party-ring party-ring--2"></span>
+              <span class="party-ring party-ring--1"></span>
+              <span class="party-core"></span>
+            </div>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg>
+            </span>
+            <h3>Party mode with beat haptics</h3>
+            <p>Bars or Glow light shows driven by the laptop's own output monitor — never the microphone. Album art sits dimmed behind the show, and an optional haptic pulse lands on detected bass hits, with a remembered on/off toggle.</p>
+          </article>
+
+          <article class="feature feature--7 feature--themes">
+            <div class="feature-copy">
+              <span class="feature-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2.2-.9 2.2-2 0-1.6-1.3-2.2-1.3-3.4 0-1 .8-1.6 2-1.6h1.8A4.3 4.3 0 0 0 21 9.7C20.4 5.8 16.6 3 12 3Z"/><circle cx="7.5" cy="10" r="1" fill="currentColor"/><circle cx="11" cy="7" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/></svg>
+              </span>
+              <h3>Modes that live on the phone</h3>
+              <p><strong>Aura</strong> paints a neon aurora over the whole interface, shifting with laptop load and playback. <strong>Techno</strong> rebuilds it as a wireframe HUD with chamfered controls, a circuit floor and an ignition sequence. Both are drawn on the phone and send nothing to the laptop. Prefer calm? Dark, Light and System are always there.</p>
+              <ul class="tag-row" aria-label="Theme features">
+                <li>Dark</li>
+                <li>Light</li>
+                <li>System</li>
+                <li>Aura</li>
+                <li>Techno</li>
+              </ul>
+            </div>
+            <div class="theme-swatches" aria-hidden="true">
+              <div class="swatch swatch--aura">
+                <span class="swatch-glow swatch-glow--1"></span>
+                <span class="swatch-glow swatch-glow--2"></span>
+                <span class="swatch-label">Aura</span>
+              </div>
+              <div class="swatch swatch--techno">
+                <span class="swatch-corner swatch-corner--tl"></span>
+                <span class="swatch-corner swatch-corner--br"></span>
+                <span class="swatch-label">Techno</span>
+              </div>
+            </div>
+          </article>
+
+          <article class="feature feature--4">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l4-6 4 3 4-8 4 5h2"/><path d="M3 21h18"/></svg>
+            </span>
+            <h3>Live telemetry &amp; cooling</h3>
+            <p>CPU, memory, temperature, network and disk graphs, plus fan RPM and uptime. On supported HP laptops, the optional helper adds safe Auto and Max fan control.</p>
+            <svg class="spark" viewBox="0 0 240 54" preserveAspectRatio="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stop-color="#62a8ff" stop-opacity=".32"/>
+                  <stop offset="1" stop-color="#62a8ff" stop-opacity="0"/>
+                </linearGradient>
+              </defs>
+              <path d="M0 42 28 36 56 39 84 24 112 29 140 16 168 21 196 11 224 17 240 9V54H0Z" fill="url(#sparkFill)"/>
+              <path d="M0 42 28 36 56 39 84 24 112 29 140 16 168 21 196 11 224 17 240 9" fill="none" stroke="#62a8ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="196" cy="11" r="3.6" fill="#0d1117" stroke="#62a8ff" stroke-width="2"/>
+            </svg>
+          </article>
+
+          <article class="feature feature--4">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v14h14"/><path d="M2 6h14v14"/><path d="M18 2h4v4M22 18v4h-4M2 18v2a2 2 0 0 0 2 2"/></svg>
+            </span>
+            <h3>Icons cropped on your phone</h3>
+            <p>Pick a photo in the button or app editor, drag to reposition, zoom, and export a square 256×256 PNG. The laptop validates and stores it, then serves it from an opaque same-origin URL.</p>
+            <div class="crop-preview" aria-hidden="true">
+              <span class="crop-img"></span>
+              <span class="crop-marks"></span>
+              <span class="crop-check">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg>
+              </span>
+            </div>
+          </article>
+
+          <article class="feature feature--4">
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>
+            </span>
+            <h3>Apps, commands &amp; tools</h3>
+            <p>Pull in discovered <code>.desktop</code> apps from system, Flatpak, Snap and Nix paths. Build allowlisted commands and templates, use the clipboard bridge and soundboard, and import or export deck profiles. Every action is still checked on the laptop.</p>
+            <ul class="tag-row" aria-label="Tool features">
+              <li>Haptics: Light / Normal / Strong</li>
+              <li>Clipboard bridge</li>
+              <li>Soundboard</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Screenshots -->
+    <section class="section section--alt" id="screens" aria-labelledby="screens-title">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">Screenshots</p>
+          <h2 id="screens-title">Every screen. Both moods. One deck.</h2>
+          <p>Real captures from the PhoneDeck web UI. Tap any shot to view it larger, or filter by what you want to see.</p>
+        </div>
+
+        <div class="gallery-bar" data-reveal>
+          <div class="chips" role="group" aria-label="Filter screenshots">
+            <button class="chip is-active" type="button" data-filter="all" aria-pressed="true">All</button>
+            <button class="chip" type="button" data-filter="dashboard" aria-pressed="false">Dashboard</button>
+            <button class="chip" type="button" data-filter="deck" aria-pressed="false">Deck</button>
+            <button class="chip" type="button" data-filter="themes" aria-pressed="false">Modes &amp; themes</button>
+          </div>
+          <p class="gallery-note">Captured by the browser smoke test with simulated laptop data.</p>
+        </div>
+        <p class="sr-only" id="gallery-status" aria-live="polite"></p>
+
+        <div class="gallery" id="gallery" data-reveal>
+          <button class="shot" type="button" data-tags="dashboard" data-caption="Dashboard — laptop status, Party mode, telemetry and cooling in a responsive bento.">
+            <span class="shot-media"><img src="assets/dashboard.png" alt="PhoneDeck Dashboard phone screen showing Studio-PC, Party mode card, telemetry tiles and cooling." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Dashboard</strong><small>Status, Party mode &amp; telemetry</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="deck" data-caption="Deck — pages, a mini player strip, custom keys, a two-state Combo key and an uploaded icon tile.">
+            <span class="shot-media"><img src="assets/deck.png" alt="PhoneDeck deck screen with media controls, app keys, Combo toggle and an Uploaded icon tile." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Deck</strong><small>Pages, keys, toggles &amp; uploads</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="themes" data-caption="Party mode — a Glow show over dimmed album art, with the remembered Beat haptics toggle.">
+            <span class="shot-media"><img src="assets/party.png" alt="Party mode Glow light show with album-art backdrop and Beat haptics on toggle." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Party mode</strong><small>Album art, Glow &amp; Beat haptics</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="deck" data-caption="Icon upload — pick a photo, pan and zoom the square crop, then save it to the laptop.">
+            <span class="shot-media"><img src="assets/icon-upload.png" alt="Button editor showing an uploaded custom icon reference and the Upload icon control." width="390" height="760" decoding="async"></span>
+            <span class="shot-cap"><strong>Icon upload</strong><small>Crop a photo on the phone</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="themes" data-caption="Aura dashboard — a neon aurora skin that shifts with laptop load and playback.">
+            <span class="shot-media"><img src="assets/aura.png" alt="Aura-skinned PhoneDeck dashboard with glowing glass cards and an aurora background." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Aura dashboard</strong><small>Live aurora skin</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="themes" data-caption="Techno dashboard — a wireframe HUD with neon telemetry and a live circuit floor.">
+            <span class="shot-media"><img src="assets/techno.png" alt="Techno-skinned PhoneDeck dashboard with cyan wireframe cards and telemetry." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Techno dashboard</strong><small>Wireframe HUD telemetry</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="themes" data-caption="Aura deck — the whole deck, including controls and navigation, repainted by Aura.">
+            <span class="shot-media"><img src="assets/aura-deck.png" alt="PhoneDeck deck screen with the Aura neon glass theme applied." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Aura deck</strong><small>Whole-interface skin</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="themes" data-caption="Techno deck — chamfered keys, brackets and uppercase labels on the wireframe deck.">
+            <span class="shot-media"><img src="assets/techno-deck.png" alt="PhoneDeck deck screen with the Techno wireframe theme applied." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Techno deck</strong><small>Angular HUD keys</small></span>
+          </button>
+
+          <button class="shot shot--wide" type="button" data-tags="deck" data-caption="Focus mode — a full-screen landscape key matrix that fills the rows.">
+            <span class="shot-media"><img src="assets/deck-focus.png" alt="Landscape focus deck with a full-screen matrix of deck keys." width="844" height="390" decoding="async"></span>
+            <span class="shot-cap"><strong>Focus mode</strong><small>Landscape key matrix</small></span>
+          </button>
+
+          <button class="shot shot--wide" type="button" data-tags="dashboard" data-caption="Responsive bento — on a wide screen the dashboard becomes a two-column layout with hero and Party side by side.">
+            <span class="shot-media"><img src="assets/dashboard-desktop.png" alt="PhoneDeck dashboard at desktop width showing a bento layout with hero, telemetry, cooling, media and audio cards." width="1280" height="900" decoding="async"></span>
+            <span class="shot-cap"><strong>Responsive bento</strong><small>Tablet &amp; desktop dashboard</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="dashboard" data-caption="Live graphs — CPU, memory, temperature, network and disk history in a sheet.">
+            <span class="shot-media"><img src="assets/graphs.png" alt="System graphs sheet showing CPU, memory, temperature, network and disk charts." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Live graphs</strong><small>CPU, memory, temp &amp; network</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="themes" data-caption="Techno ignition — a short SYSTEM ONLINE boot overlay when Techno boots.">
+            <span class="shot-media"><img src="assets/techno-boot.png" alt="Techno theme ignition overlay with wireframe system-online boot graphics." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Techno ignition</strong><small>Boot overlay</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="themes" data-caption="Aura settings — theme choice, haptics strength and preview live in Appearance.">
+            <span class="shot-media"><img src="assets/aura-settings.png" alt="PhoneDeck settings with Aura theme and haptics controls." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Aura settings</strong><small>Appearance &amp; haptics</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="themes" data-caption="Techno settings — five themes, haptics strength and preview in one place.">
+            <span class="shot-media"><img src="assets/techno-settings.png" alt="PhoneDeck settings under the Techno wireframe theme." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Techno settings</strong><small>Five themes, one row</small></span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Demo video -->
+    <section class="section" id="demo" aria-labelledby="demo-title">
+      <div class="wrap demo-grid">
+        <div class="demo-visual" data-reveal>
+          <div class="phone phone--video">
+            <video controls playsinline preload="none" poster="assets/demo/poster.jpg" width="1080" height="1920" aria-label="Silent 35-second PhoneDeck UI preview video, recorded against simulated data.">
+              <source src="assets/demo/phonedeck-demo.mp4" type="video/mp4">
+              <p>Your browser can't play the embedded video. <a href="assets/demo/phonedeck-demo.mp4">Download the preview (MP4)</a>.</p>
+            </video>
+          </div>
+          <p class="demo-label"><span class="live-dot" aria-hidden="true"></span> UI preview · simulated data</p>
+        </div>
+        <div class="demo-copy" data-reveal>
+          <p class="eyebrow">35 seconds, end to end</p>
+          <h2 id="demo-title">See the deck move.</h2>
+          <p>A silent vertical walkthrough of the real web UI: the Dashboard, deck keys, the Audio card and mixer, system graphs, Party mode reacting to audio levels, and the Apps list.</p>
+          <ul class="timeline">
+            <li><span>0:02</span> Dashboard &amp; telemetry cards</li>
+            <li><span>0:06</span> Deck — volume keys, mute and actions</li>
+            <li><span>0:10</span> Audio card &amp; per-app mixer</li>
+            <li><span>0:16</span> CPU, memory, temperature &amp; network graphs</li>
+            <li><span>0:21</span> Party mode reacting to simulated capture</li>
+            <li><span>0:27</span> Apps list and closing deck</li>
+          </ul>
+          <p class="fine-print">Recorded against the smoke test's fake backend, so telemetry, apps and audio are simulated. It is a preview of the UI, not a capture of a real PC.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Setup -->
+    <section class="section section--alt" id="setup" aria-labelledby="setup-title">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">Install</p>
+          <h2 id="setup-title">Running in three steps.</h2>
+          <p>One laptop service, one phone browser (or the beta Android app), same Wi-Fi. Built and tested on CachyOS, KDE Plasma Wayland and PipeWire.</p>
+        </div>
+
+        <div class="setup-grid">
+          <ol class="steps" data-reveal>
+            <li class="step">
+              <span class="step-num" aria-hidden="true">1</span>
+              <div class="step-body">
+                <h3>Install the service on Linux</h3>
+                <p>Clone the repo and run the installer. It stages a private Python venv, installs a user service, starts it and rolls back cleanly if anything fails.</p>
+                <div class="codeblock">
+                  <pre><code>git clone https://github.com/ViruTheVirusAnu/PhoneDeck.git
+cd PhoneDeck
+bash scripts/preflight.sh
+bash install.sh</code></pre>
+                  <button class="copy-btn" type="button" aria-label="Copy install commands">Copy</button>
+                </div>
+                <p class="hint">Optional helpers from your package manager: <code>playerctl</code> for media, <code>wl-clipboard</code> for clipboard, <code>kdotool</code> for app-triggered pages on KDE Wayland. PipeWire is required for audio and Party mode.</p>
+              </div>
+            </li>
+            <li class="step">
+              <span class="step-num" aria-hidden="true">2</span>
+              <div class="step-body">
+                <h3>Pair your phone</h3>
+                <p>Run this on the laptop. It prints a one-time 6-digit code and the LAN address to open on your phone — for example <code>http://192.168.1.23:8765</code>. Or type the address into the Android app.</p>
+                <div class="codeblock">
+                  <pre><code>phonedeck pair</code></pre>
+                  <button class="copy-btn" type="button" aria-label="Copy pair command">Copy</button>
+                </div>
+                <p class="hint">Codes expire after five minutes and work once. Keep the phone and laptop on the same trusted Wi-Fi or VLAN.</p>
+              </div>
+            </li>
+            <li class="step">
+              <span class="step-num" aria-hidden="true">3</span>
+              <div class="step-body">
+                <h3>Grant only what you need</h3>
+                <p>Every new phone starts with the deck capability. Extras are opt-in from the laptop; multi-action sequences are checked against the same gates.</p>
+                <div class="codeblock">
+                  <pre><code>phonedeck devices
+phonedeck allow &lt;id&gt; manage    # apps &amp; commands
+phonedeck allow &lt;id&gt; input     # clipboard bridge
+phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
+                  <button class="copy-btn" type="button" aria-label="Copy capability commands">Copy</button>
+                </div>
+                <p class="hint">Run <code>phonedeck allow &lt;id&gt; &lt;cap&gt;</code> with the device id from the first command. Changes apply to a connected phone immediately.</p>
+              </div>
+            </li>
+          </ol>
+
+          <aside class="setup-side" aria-label="Architecture overview" data-reveal>
+            <div class="flow-card">
+              <div class="flow-title"><span class="live-dot" aria-hidden="true"></span> How it fits together</div>
+              <div class="flow-top">
+                <div class="flow-node flow-node--phone">
+                  <span class="flow-node-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></svg>
+                  </span>
+                  <strong>Phone</strong>
+                  <span>Mobile browser or Android app</span>
+                </div>
+                <div class="flow-link" aria-hidden="true">
+                  <span class="flow-link-line"></span>
+                  <span class="flow-link-label">HTTP + WebSocket · LAN only</span>
+                </div>
+                <div class="flow-node flow-node--server">
+                  <span class="flow-node-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg>
+                  </span>
+                  <strong>Laptop service</strong>
+                  <span>FastAPI on port 8765</span>
+                </div>
+              </div>
+              <div class="flow-arrow" aria-hidden="true">↓</div>
+              <ul class="flow-list">
+                <li><code>playerctl</code> MPRIS media &amp; album art</li>
+                <li><code>wpctl</code> PipeWire volume &amp; outputs</li>
+                <li><code>pw-cat</code> output monitor for Party</li>
+                <li><code>wl-copy</code> / xclip clipboard bridge</li>
+                <li>Soundboard files under your home</li>
+                <li><code>phonedeck-fan</code> optional HP helper</li>
+              </ul>
+              <p class="flow-foot">Private-network requests only. Forwarded headers are ignored, so a reverse proxy can't spoof loopback.</p>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security -->
+    <section class="section" id="security" aria-labelledby="security-title">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">Security model</p>
+          <h2 id="security-title">Stays on your LAN. By construction.</h2>
+          <p>No cloud relay, no account, no analytics — and the phone never gets to name a shell command. These are the invariants the project tests against.</p>
+        </div>
+
+        <div class="card-grid" data-reveal>
+          <article class="sec-card">
+            <h3>Private networks only</h3>
+            <p>Requests outside private address ranges get 403. Forwarded headers are ignored, so a proxy can't make a remote client look local and reach the admin API.</p>
+          </article>
+          <article class="sec-card">
+            <h3>Pairing that expires</h3>
+            <p>One-time 6-digit codes last five minutes, are rate-limited per IP and globally, and burn after repeated wrong guesses. Only a SHA-256 hash of each device token is stored, in a <code>0600</code> file.</p>
+          </article>
+          <article class="sec-card">
+            <h3>No shell from the phone</h3>
+            <p>Buttons send fixed action descriptors and allowlisted IDs. Command lines live on the laptop; there is no <code>shell=True</code>, <code>os.system</code> or interpolated command string in the backend.</p>
+          </article>
+          <article class="sec-card">
+            <h3>Capabilities are opt-in</h3>
+            <p>Paired phones start with deck only. <code>manage</code> unlocks apps and commands, <code>input</code> unlocks the clipboard bridge and <code>thermal</code> unlocks HP fan control — each granted explicitly from the laptop.</p>
+          </article>
+          <article class="sec-card">
+            <h3>Confirm before running</h3>
+            <p>The “ask before running” flag is enforced on every path into an action — deck press, direct message or macro — not just on the button.</p>
+          </article>
+          <article class="sec-card">
+            <h3>Opaque media, strict CSP</h3>
+            <p>Album art and uploaded icons never expose file paths or external hosts to the page. Responses carry a strict same-origin CSP; uploaded PNGs are validated for structure, CRCs, size and dimensions before storage.</p>
+          </article>
+        </div>
+
+        <div class="security-links" data-reveal>
+          <a class="text-link" href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/SECURITY.md" rel="noopener">Read the security policy <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/PRIVACY.md" rel="noopener">Read the privacy policy <span aria-hidden="true">↗</span></a>
+          <p class="site-note">This page has no cookies, analytics or external requests either.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Android -->
+    <section class="section" id="android" aria-labelledby="android-title">
+      <div class="wrap">
+        <div class="android-panel" data-reveal>
+          <div class="android-copy">
+            <p class="eyebrow">Android companion · beta</p>
+            <h2 id="android-title">A tiny shell that remembers your laptop.</h2>
+            <p>PhoneDeck is a small Kotlin WebView app for Android 8.0 and newer. It saves your laptop address, reconnects on launch and keeps the pairing token in the Android Keystore. It uses the same laptop service, so every feature behaves like it does in Chrome.</p>
+            <div class="android-actions">
+              <a class="btn btn-primary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.1.0/app-release.apk">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
+                Download APK v0.1.0
+              </a>
+              <a class="btn btn-secondary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.1.0" rel="noopener">Release &amp; checksums</a>
+            </div>
+            <p class="fine-print">APK built by GitHub Actions · Android 8.0+ · 544 KB. Add the repo to <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a> for update checks.</p>
+            <p class="beta-note"><strong>Early beta:</strong> manual address entry today. QR pairing, LAN discovery and a reviewer demo mode are the next milestones.</p>
+          </div>
+          <div class="android-spec">
+            <h3>What the app adds</h3>
+            <ul class="check-list">
+              <li>Saved laptop address and auto-reconnect</li>
+              <li>Pairing token held in the Android Keystore</li>
+              <li>Native system haptics routed through the app</li>
+              <li>Remembered <strong>Keep screen on</strong> for deck use</li>
+              <li>Same LAN-only service — no extra cloud</li>
+            </ul>
+            <p class="spec-foot">No wake-lock permission for Keep screen on; it applies while the deck is open and clears when the app is backgrounded.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="section section--alt" id="faq" aria-labelledby="faq-title">
+      <div class="wrap faq-layout">
+        <div class="faq-head" data-reveal>
+          <p class="eyebrow">Questions</p>
+          <h2 id="faq-title">Good to know before you pair.</h2>
+          <p>Still curious? Open an issue or read the README on <a href="https://github.com/ViruTheVirusAnu/PhoneDeck" rel="noopener">GitHub</a>.</p>
+        </div>
+        <div class="faq-list" data-reveal>
+          <details>
+            <summary>Does PhoneDeck need the internet?</summary>
+            <p>No. The phone talks only to the PhoneDeck service on your laptop over your local network. There is no cloud service or account, and neither the app nor this site includes analytics. If your player reports a public album-art URL, the laptop fetches it on demand with timeout, size and address guards; local art stays local.</p>
+          </details>
+          <details>
+            <summary>Which Linux setups are supported?</summary>
+            <p>PhoneDeck is built and tested on CachyOS with KDE Plasma on Wayland and PipeWire. Optional helpers unlock extras: <code>playerctl</code> for media, <code>wl-clipboard</code> for the clipboard bridge, <code>kdotool</code> for app-triggered pages on KDE Wayland, and the HP helper for cooling controls. The installer's preflight check tells you what is missing.</p>
+          </details>
+          <details>
+            <summary>Do I have to install the Android app?</summary>
+            <p>No. The web UI runs in a mobile browser — open the paired address and optionally add it to your home screen. The Android app is an optional beta shell that remembers your laptop, stores the pairing token in the Android Keystore, reconnects on launch and adds native haptics and Keep screen on.</p>
+          </details>
+          <details>
+            <summary>Is it really private?</summary>
+            <p>By design: there is no cloud relay, account system, analytics or remote access. The server only answers private-network addresses, ignores forwarded headers and requires a paired token for device routes. Read the <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/SECURITY.md" rel="noopener">security policy</a> for the full model.</p>
+          </details>
+          <details>
+            <summary>What is still beta?</summary>
+            <p>The Android companion is at v0.1.0: manual address entry, Android 8.0+, native haptics and Keep screen on. QR pairing, LAN discovery and a reviewer demo mode are planned. The server and web UI are actively developed (currently v2.7.0) and run in the browser.</p>
+          </details>
+          <details>
+            <summary>Can I use it through a reverse proxy or port forward?</summary>
+            <p>No. PhoneDeck deliberately restricts itself to private networks and ignores forwarded headers, so a reverse proxy is not supported. Keep it on a network you trust and don't expose port 8765 to the internet.</p>
+          </details>
+          <details>
+            <summary>Is it free, and where do the screenshots come from?</summary>
+            <p>Yes — MIT licensed, copyright ViruTheVirusAnu. You can use, modify and redistribute it, including commercially, as long as the copyright notice is kept. The screenshots here are captured by the browser smoke test against a fake backend with simulated telemetry and audio; no real machine data is published.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <div class="footer-grid">
+        <div class="footer-brand">
+          <a class="brand" href="#top">
+            <img src="favicon.svg" width="30" height="30" alt="" class="brand-mark">
+            <span>PhoneDeck</span>
+          </a>
+          <p>Your phone is the deck. A LAN-only, open-source control surface for your Linux laptop.</p>
+          <p class="footer-fine">No cloud. No accounts. No trackers.</p>
+        </div>
+        <nav class="footer-col" aria-label="Site">
+          <h3>Site</h3>
+          <a href="#features">Features</a>
+          <a href="#screens">Screenshots</a>
+          <a href="#demo">UI preview</a>
+          <a href="#setup">Install</a>
+          <a href="#security">Security</a>
+          <a href="#faq">FAQ</a>
+        </nav>
+        <nav class="footer-col" aria-label="Project">
+          <h3>Project</h3>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck" rel="noopener">GitHub repo</a>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases" rel="noopener">Releases</a>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.1.0" rel="noopener">Android APK</a>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/issues" rel="noopener">Issues</a>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/LICENSE" rel="noopener">MIT License</a>
+        </nav>
+        <nav class="footer-col" aria-label="Docs">
+          <h3>Docs</h3>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck#readme" rel="noopener">README</a>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/SECURITY.md" rel="noopener">Security</a>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/PRIVACY.md" rel="noopener">Privacy</a>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/android/README.md" rel="noopener">Android guide</a>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/ARCHITECTURE.md" rel="noopener">Architecture</a>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <span>MIT © 2026 ViruTheVirusAnu</span>
+        <span>Built for Linux, Android and your own LAN.</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Lightbox -->
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-caption">
+    <div class="lightbox-inner">
+      <div class="lightbox-top">
+        <span class="lightbox-count" id="lightbox-count"></span>
+        <button class="icon-btn" type="button" data-lb-close aria-label="Close screenshot viewer">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <div class="lightbox-stage">
+        <img id="lightbox-img" alt="">
+      </div>
+      <div class="lightbox-bottom">
+        <button class="btn btn-secondary btn-sm" type="button" data-lb-prev>← Previous</button>
+        <p class="lightbox-caption" id="lightbox-caption"></p>
+        <button class="btn btn-secondary btn-sm" type="button" data-lb-next>Next →</button>
+      </div>
+    </div>
+  </dialog>
+
+  <p class="sr-only" id="copy-status" role="status" aria-live="polite"></p>
+</body>
+</html>
