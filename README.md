@@ -11,8 +11,11 @@ It is plain, dependency-free HTML/CSS/JS with no build step:
 - `app.js` — mobile nav, copy buttons, screenshot filters and lightbox
 - `favicon.svg` — PhoneDeck mark
 - `assets/` — screenshots copied from `docs/screenshots/` (captured by the smoke test with simulated data), plus the labelled UI preview video and poster from `marketing/demo/`
+- `robots.txt`, `sitemap.xml` — crawler and search-engine discovery files
+- `404.html` — branded not-found page (marked `noindex`)
 
-No external fonts, images, scripts, analytics or cookies are loaded.
+No external fonts, images, scripts, analytics or cookies are loaded. `index.html` carries canonical,
+Open Graph, Twitter Card and JSON-LD metadata (WebSite, SoftwareApplication, FAQPage).
 
 ## Updating the site
 

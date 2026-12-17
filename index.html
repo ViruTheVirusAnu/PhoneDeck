@@ -6,8 +6,13 @@
   <title>PhoneDeck — Your phone is the deck.</title>
   <meta name="description" content="PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux: deck keys, audio mixer, live telemetry, Party mode, custom themes and haptics. Open source, no cloud, no account.">
   <meta name="theme-color" content="#0d1117">
+  <meta name="color-scheme" content="dark">
+  <meta name="author" content="ViruTheVirusAnu">
+  <meta name="application-name" content="PhoneDeck">
   <link rel="canonical" href="https://viruthevirusanu.github.io/PhoneDeck/">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="PhoneDeck">
+  <meta property="og:locale" content="en_US">
   <meta property="og:title" content="PhoneDeck — Your phone is the deck.">
   <meta property="og:description" content="A LAN-only, open-source control deck for your Linux laptop. Deck keys, audio, telemetry, Party mode and haptics — no cloud, no account.">
   <meta property="og:url" content="https://viruthevirusanu.github.io/PhoneDeck/">
@@ -17,7 +22,122 @@
   <meta name="twitter:description" content="A LAN-only, open-source control deck for your Linux laptop.">
   <meta name="twitter:image" content="https://viruthevirusanu.github.io/PhoneDeck/assets/og.png">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="sitemap" type="application/xml" href="sitemap.xml">
   <link rel="stylesheet" href="styles.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://viruthevirusanu.github.io/PhoneDeck/#website",
+        "name": "PhoneDeck",
+        "url": "https://viruthevirusanu.github.io/PhoneDeck/",
+        "description": "PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux: deck keys, audio mixer, live telemetry, Party mode, custom themes and haptics.",
+        "inLanguage": "en",
+        "publisher": { "@id": "https://viruthevirusanu.github.io/PhoneDeck/#author" }
+      },
+      {
+        "@type": "Person",
+        "@id": "https://viruthevirusanu.github.io/PhoneDeck/#author",
+        "name": "ViruTheVirusAnu",
+        "url": "https://github.com/ViruTheVirusAnu"
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://viruthevirusanu.github.io/PhoneDeck/#app",
+        "name": "PhoneDeck",
+        "url": "https://viruthevirusanu.github.io/PhoneDeck/",
+        "description": "A LAN-only, open-source control deck for Linux. Deck keys, audio mixer, telemetry, Party mode and haptics, controlled from a phone or mobile browser — no cloud, no account.",
+        "applicationCategory": "UtilitiesApplication",
+        "applicationSubCategory": "Remote Control",
+        "operatingSystem": "Linux, Android",
+        "softwareVersion": "2.7.0",
+        "license": "https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/LICENSE",
+        "isAccessibleForFree": true,
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "downloadUrl": "https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.1.0/app-release.apk",
+        "installUrl": "https://github.com/ViruTheVirusAnu/PhoneDeck",
+        "screenshot": "https://viruthevirusanu.github.io/PhoneDeck/assets/og.png",
+        "featureList": [
+          "LAN-only pairing with no cloud or account",
+          "Customisable deck keys with fixed action descriptors",
+          "PipeWire audio mixer",
+          "Live system telemetry",
+          "Party mode with media and lighting",
+          "Custom themes, Aura lighting, haptics and Techno mode"
+        ],
+        "author": { "@id": "https://viruthevirusanu.github.io/PhoneDeck/#author" }
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://viruthevirusanu.github.io/PhoneDeck/#faq",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Does PhoneDeck need the internet?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. The phone talks only to the PhoneDeck service on your laptop over your local network. There is no cloud service or account, and neither the app nor this site includes analytics. If your player reports a public album-art URL, the laptop fetches it on demand with timeout, size and address guards; local art stays local."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which Linux setups are supported?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "PhoneDeck is built and tested on CachyOS with KDE Plasma on Wayland and PipeWire. Optional helpers unlock extras: playerctl for media, wl-clipboard for the clipboard bridge, kdotool for app-triggered pages on KDE Wayland, and the HP helper for cooling controls. The installer's preflight check tells you what is missing."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Do I have to install the Android app?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. The web UI runs in a mobile browser — open the paired address and optionally add it to your home screen. The Android app is an optional beta shell that remembers your laptop, stores the pairing token in the Android Keystore, reconnects on launch and adds native haptics and Keep screen on."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is it really private?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "By design: there is no cloud relay, account system, analytics or remote access. The server only answers private-network addresses, ignores forwarded headers and requires a paired token for device routes. Read the security policy on GitHub for the full model."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What is still beta?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The Android companion is at v0.1.0: manual address entry, Android 8.0+, native haptics and Keep screen on. QR pairing, LAN discovery and a reviewer demo mode are planned. The server and web UI are actively developed (currently v2.7.0) and run in the browser."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I use it through a reverse proxy or port forward?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. PhoneDeck deliberately restricts itself to private networks and ignores forwarded headers, so a reverse proxy is not supported. Keep it on a network you trust and don't expose port 8765 to the internet."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Is it free, and where do the screenshots come from?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes — MIT licensed, copyright ViruTheVirusAnu. You can use, modify and redistribute it, including commercially, as long as the copyright notice is kept. The screenshots here are captured by the browser smoke test against a fake backend with simulated telemetry and audio; no real machine data is published."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
   <script>document.documentElement.classList.replace('no-js', 'js');</script>
   <script src="app.js" defer></script>
 </head>
