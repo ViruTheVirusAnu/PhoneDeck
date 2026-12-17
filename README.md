@@ -17,6 +17,10 @@ clipboard bridge. Everything stays on your LAN.
 Captured by the browser smoke suite with fake telemetry and audio. Phone shots use a 390×844 viewport; the focus
 deck is landscape and the Audio card is a close-up.
 
+The UI adapts from 280 px fold-cover phones to tablets and desktops: compact phones keep the five-button bottom
+nav, short landscape windows use a left rail, and spacious screens widen Dashboard, Settings, Tools and Apps.
+Edit sheets dock to the right as a side panel on wide screens and stay bottom sheets on phones.
+
 | Dashboard | Deck | Landscape focus |
 |:---:|:---:|:---:|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Deck](docs/screenshots/deck.png) | ![Landscape focus deck](docs/screenshots/deck-focus.png) |

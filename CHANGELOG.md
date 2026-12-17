@@ -76,6 +76,17 @@ All notable changes to PhoneDeck will be documented here.
 - Deck editor polish: duplicate a button, duplicate a page, and move pages earlier or later.
 
 ### Changed
+- **Adaptive shell from fold-cover phones to desktops.** The UI now fits screens from 280 px wide: compact
+  controls, a truncated brand and a five-button bottom nav keep small phones overflow-free, while short landscape
+  windows switch to a left navigation rail and spacious screens widen Settings, Tools and Apps. Settings keeps its
+  DOM order in two columns (**This phone | Paired devices**, then **Appearance | Connection & System**), Tools
+  places **Clipboard bridge** and **App volumes** on the first row with **Soundboard** below, and the installed
+  Apps list uses two columns when populated. Edit sheets stay bottom sheets on phones and dock as a right-side
+  panel on wide screens while keeping inert backgrounds and Escape/focus restoration. The viewport meta now
+  resizes content for the keyboard (`interactive-widget=resizes-content`), fields keep a bottom scroll margin and
+  `100dvh` sheets stay scrollable. Android adds a centered `layout-w600dp` connect form. Aura, Techno and Party
+  canvases follow `visualViewport` resizes, and the Deck keeps at least 44 px tiles on compact screens. No new
+  WebView dependency, permission or build dependency is added.
 - **Dashboard command center.** The Dashboard keeps a single column on phones, then becomes a 12-column
   bento layout on tablets and desktops: the laptop card and Party mode share a row, Cooling runs horizontally
   and Quick deck sits beside Quick apps. It gains a clearer header, status pill and summary counts, built on

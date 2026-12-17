@@ -32,8 +32,8 @@ function mood() {
 function resize() {
   if (!ctx) return;
   dpr = Math.min(1.5, window.devicePixelRatio || 1);
-  W = Math.max(1, window.innerWidth);
-  H = Math.max(1, window.innerHeight);
+  W = Math.max(1, canvas.clientWidth || window.innerWidth);
+  H = Math.max(1, canvas.clientHeight || window.innerHeight);
   canvas.width = Math.round(W * dpr);
   canvas.height = Math.round(H * dpr);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -175,6 +175,7 @@ export function initTechno() {
   if (meta) meta.textContent = `LINK ${location.host.toUpperCase()} · LOCAL ONLY`;
   bus.on("theme", sync);
   window.addEventListener("resize", sync, { passive: true });
+  window.visualViewport?.addEventListener("resize", sync, { passive: true });
   window.addEventListener("orientationchange", sync, { passive: true });
   document.addEventListener("visibilitychange", sync);
   reduceMotion.addEventListener("change", sync);
