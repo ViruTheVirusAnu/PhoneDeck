@@ -17,7 +17,10 @@ import logging
 import os
 import re
 import stat
+import struct
+import tempfile
 import threading
+import zlib
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote, urlparse
@@ -26,6 +29,10 @@ log = logging.getLogger("phonedeck.icons")
 
 ICON_ID_RE = re.compile(r"^[0-9a-f]{24}$")
 ICON_NAME_RE = re.compile(r"^[A-Za-z0-9_.+-]{1,160}$")
+CUSTOM_REF_RE = re.compile(r"^custom:([0-9a-f]{24})$")
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+MAX_CUSTOM_ICON_BYTES = 512 * 1024
+MAX_CUSTOM_ICON_DIMENSION = 1024
 
 EXTENSIONS = (".svg", ".png", ".webp", ".jpg", ".jpeg", ".gif")
 MEDIA_TYPES = {
@@ -331,6 +338,90 @@ def _from_absolute(ref: str) -> Path | None:
     return path
 
 
+def _custom_icon_dir() -> Path:
+    """Where phone-uploaded icons live. Kept beside config.json so backups/tests isolate it."""
+    from . import config as cfgmod
+    return Path(cfgmod.CONFIG_FILE).parent / "icons"
+
+
+def _custom_path(ref: str) -> Path | None:
+    match = CUSTOM_REF_RE.match(ref) if isinstance(ref, str) else None
+    if not match:
+        return None
+    path = _custom_icon_dir() / f"{match.group(1)}.png"
+    try:
+        info = path.stat()
+    except OSError:
+        return None
+    if not stat.S_ISREG(info.st_mode) or info.st_size <= 0 \
+            or info.st_size > MAX_CUSTOM_ICON_BYTES:
+        return None
+    return path
+
+
+def _png_size(data: bytes) -> tuple[int, int] | None:
+    """Validate a PNG's structure/CRCs and return (width, height), or None."""
+    if not data.startswith(PNG_SIGNATURE) or len(data) < 33:
+        return None
+    pos, first, size = len(PNG_SIGNATURE), True, None
+    saw_iend = False
+    while pos + 8 <= len(data):
+        length = struct.unpack(">I", data[pos:pos + 4])[0]
+        chunk_type = data[pos + 4:pos + 8]
+        start, end = pos + 8, pos + 8 + length
+        if end + 4 > len(data):
+            return None
+        chunk = data[start:end]
+        expected = struct.unpack(">I", data[end:end + 4])[0]
+        if zlib.crc32(chunk_type + chunk) & 0xffffffff != expected:
+            return None
+        if first:
+            if chunk_type != b"IHDR" or length != 13:
+                return None
+            width, height = struct.unpack(">II", chunk[:8])
+            if not (1 <= width <= MAX_CUSTOM_ICON_DIMENSION and 1 <= height <= MAX_CUSTOM_ICON_DIMENSION):
+                return None
+            size = (width, height)
+            first = False
+        if chunk_type == b"IEND":
+            saw_iend = True
+            pos = end + 4
+            break
+        pos = end + 4
+    if first or not saw_iend or pos != len(data):
+        return None
+    return size
+
+
+def save_custom_icon(data: bytes) -> str:
+    """Validate a phone-cropped PNG and store it content-addressed; return its custom ref."""
+    if not isinstance(data, (bytes, bytearray)):
+        raise ValueError("Icon image must be PNG bytes")
+    data = bytes(data)
+    if not data or len(data) > MAX_CUSTOM_ICON_BYTES:
+        raise ValueError(f"Icon image must be {MAX_CUSTOM_ICON_BYTES // 1024} KB or smaller")
+    if _png_size(data) is None:
+        raise ValueError("Icon must be a valid PNG image up to 1024 px")
+    digest = hashlib.sha256(data).hexdigest()[:24]
+    directory = _custom_icon_dir()
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = directory / f"{digest}.png"
+    if not path.exists():
+        fd, tmp_name = tempfile.mkstemp(prefix=".icon-", suffix=".tmp", dir=directory)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "wb") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_name, path)
+        finally:
+            if os.path.exists(tmp_name):
+                os.unlink(tmp_name)
+    resolve_icon.cache_clear()
+    return f"custom:{digest}"
+
+
 @lru_cache(maxsize=2048)
 def resolve_icon(ref: str) -> Path | None:
     """Return the file for an icon name or absolute path, or None.
@@ -338,13 +429,16 @@ def resolve_icon(ref: str) -> Path | None:
     Names are looked up in the user's current theme, hicolor and the usual
     fallback themes.  Absolute paths are accepted only for supported image
     types and regular files.  Directory traversal is impossible for names
-    because the name grammar forbids ``/``.
+    because the name grammar forbids ``/``.  Phone uploads use opaque
+    ``custom:<hash>`` refs resolved only inside the config icons directory.
     """
     if not isinstance(ref, str):
         return None
     ref = ref.strip()
     if not ref:
         return None
+    if ref.startswith("custom:"):
+        return _custom_path(ref)
     if ref.startswith("/") or ref.startswith("file://"):
         return _from_absolute(ref)
     if not ICON_NAME_RE.match(ref):

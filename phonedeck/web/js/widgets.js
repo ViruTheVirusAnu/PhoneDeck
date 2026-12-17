@@ -1,6 +1,29 @@
 /* Components used on more than one screen: media player, volume, deck tiles, app tiles. */
-import { S, bus, buzz, closeSheet, confirmDialog, h, icon, openSheet, syncDisabled, toast } from "./core.js";
+import { S, bus, buzz, closeSheet, confirmDialog, h, icon, openSheet, safeArtUrl, syncDisabled, toast } from "./core.js";
 import { api, perform, send } from "./conn.js";
+
+/* Widget keys: display-only tiles that paint live values from the same hub state as the cards. */
+export const WIDGETS = [
+  ["clock", "Clock"], ["date", "Date"], ["cpu", "CPU"], ["volume", "Volume"], ["now_playing", "Now playing"],
+];
+export const WIDGET_ICONS = { clock: "🕒", date: "📅", cpu: "📊", volume: "🔊", now_playing: "🎵" };
+const WIDGET_NAMES = new Map(WIDGETS);
+const widgetLabel = (value) => WIDGET_NAMES.get(value) || "Widget";
+
+/* Time-based tiles tick once a second while any of them is still on screen. */
+const tickers = new Set();
+let tickTimer = 0;
+function registerTick(el, update) {
+  tickers.add({ el, update });
+  if (tickTimer) return;
+  tickTimer = setInterval(() => {
+    for (const item of tickers) {
+      if (!item.el.isConnected) tickers.delete(item);
+      else item.update();
+    }
+    if (!tickers.size) { clearInterval(tickTimer); tickTimer = 0; }
+  }, 1000);
+}
 
 /* Live widgets refresh themselves whenever state or connection changes. Ones that left the page drop out. */
 const live = new Set();
@@ -11,13 +34,6 @@ function refreshAll() {
 bus.on("state", refreshAll);
 bus.on("conn", refreshAll);
 bus.on("devices_loaded", refreshAll);   // a capability can be granted while this screen is open
-
-const safeUrl = (u) => {
-  try {
-    const url = new URL(u);
-    return ["http:", "https:"].includes(url.protocol) ? url.href : "";
-  } catch { return ""; }
-};
 
 export function mediaCard(full = false) {
   const art = h("div", { class: "art" }, icon("music"));
@@ -37,7 +53,7 @@ export function mediaCard(full = false) {
     const playing = np.status === "Playing";
     title.textContent = np.title || (np.player ? "Nothing playing" : "No media player");
     sub.textContent = np.title ? (np.artist || np.player) : np.player ? `${np.player} is open` : "Start Spotify or any media player on your laptop";
-    const url = np.art ? safeUrl(np.art) : "";
+    const url = np.art ? safeArtUrl(np.art) : "";
     art.style.backgroundImage = url ? `url(${JSON.stringify(url)})` : "";
     art.replaceChildren(...(url ? [] : [icon("music")]));
     play.querySelector("use").setAttribute("href", playing ? "#i-pause" : "#i-play");
@@ -466,11 +482,82 @@ function actionText(action) {
   }
   if (a.type === "page") return "Switch page";
   if (a.type === "page_back") return "Back";
+  if (a.type === "widget") return widgetLabel(a.value);
   return a.value || a.type || "Button";
+}
+
+const clockFmt = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+const clockDateFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
+const dateFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric" });
+const monthFmt = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
+
+function percentText(value) {
+  if (value == null || value === "") return "—";
+  const n = Number(value);
+  return Number.isFinite(n) ? `${Math.round(n)}%` : "—";
+}
+
+function widgetView(value) {
+  const now = new Date();
+  if (value === "clock") return { primary: clockFmt.format(now), secondary: clockDateFmt.format(now) };
+  if (value === "date") return { primary: dateFmt.format(now), secondary: monthFmt.format(now) };
+  if (value === "cpu") {
+    const cpu = S.sys && S.sys.cpu;
+    return { primary: percentText(cpu), secondary: cpu == null ? "Waiting for laptop" : "CPU load" };
+  }
+  if (value === "volume") {
+    const level = S.vol && S.vol.level != null && Number.isFinite(Number(S.vol.level))
+      ? Math.max(0, Math.min(100, Math.round(Number(S.vol.level)))) : null;
+    const muted = Boolean(S.vol && S.vol.muted);
+    if (muted) return { primary: "Muted", secondary: level == null ? "Master volume" : `${level}% · master` };
+    return { primary: level == null ? "—" : `${level}%`, secondary: "Master volume" };
+  }
+  if (value === "now_playing") {
+    const np = S.np || {};
+    if (np.title) {
+      return { primary: np.title, secondary: np.artist || np.player || "Now playing",
+               playing: np.status === "Playing" };
+    }
+    return { primary: np.player ? "Nothing playing" : "No player",
+             secondary: np.player || "Open a player", playing: false };
+  }
+  return { primary: "—", secondary: "Widget" };
+}
+
+function widgetTile(b, onTap) {
+  const a = b.action || {};
+  const label = b.label || widgetLabel(a.value);
+  const value = h("span", { class: "widget-value" });
+  const sub = h("span", { class: "widget-sub" });
+  const t = h("div", { class: "tile is-widget", "data-widget": a.value || "" },
+    h("span", { class: "widget-head" }, iconChip(b, b.icon), h("span", { class: "widget-name" }, label)),
+    value, sub, h("span", { class: "tile-state", "aria-hidden": "true" }));
+  t.style.setProperty("--c", b.color);
+  const update = () => {
+    const view = widgetView(a.value);
+    value.textContent = view.primary;
+    sub.textContent = view.secondary;
+    t.classList.toggle("is-active", Boolean(view.playing));
+    t.setAttribute("aria-label", `${label}: ${view.primary}. ${view.secondary}`);
+  };
+  register(t, update);
+  if (a.value === "clock" || a.value === "date") registerTick(t, update);
+  if (onTap) {
+    t.setAttribute("role", "button");
+    t.setAttribute("tabindex", "0");
+    t.addEventListener("click", () => onTap(b, t));
+    t.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onTap(b, t); }
+    });
+  } else {
+    t.setAttribute("role", "group");
+  }
+  return t;
 }
 
 export function deckTile(b, onTap) {
   const a = b.action || {};
+  if (a.type === "widget") return widgetTile(b, onTap);
   const text = b.label || actionText(a);
   const macroCount = a.type === "macro" && Array.isArray(a.steps) ? a.steps.length : 0;
   const t = h("button", { class: "tile", "data-need": "conn", "aria-label": text, onclick: () => (onTap || pressButton)(b, t) },
@@ -561,7 +648,7 @@ export function deckStrip() {
     const playing = np.status === "Playing";
     title.textContent = np.title || (np.player ? "Nothing playing" : "No player");
     sub.textContent = np.title ? (np.artist || np.player || "") : np.player ? np.player : "Open a player";
-    const url = np.art ? safeUrl(np.art) : "";
+    const url = np.art ? safeArtUrl(np.art) : "";
     art.style.backgroundImage = url ? `url(${JSON.stringify(url)})` : "";
     art.replaceChildren(...(url ? [] : [icon("music")]));
     play.querySelector("use").setAttribute("href", playing ? "#i-pause" : "#i-play");

@@ -1,16 +1,17 @@
 /* Deck: Stream deck button matrix, multi-page selector, and button editor. */
 import { $, S, bus, buzz, closeSheet, confirmDialog, h, icon, openSheet, rand, skeleton, syncDisabled, textDialog, toast } from "./core.js";
 import { api } from "./conn.js";
-import { deckStrip, deckTile, pressButton } from "./widgets.js";
+import { WIDGETS, WIDGET_ICONS, deckStrip, deckTile, pressButton } from "./widgets.js";
+import { createIconUpload } from "./icon-upload.js";
 
 const root = $("#screen-deck");
 const COLORS = ["#62a8ff", "#8a7dff", "#ff7aa8", "#7bd88f", "#f0b24a", "#ff7a7a", "#4fd1c5", "#cfd8e3"];
 const EMOJI = ["⏯️", "⏭️", "⏮️", "🔊", "🔇", "🎵", "🎮", "💬", "🦊", "💻", "⌨️", "📁", "🔒", "🔔", "⭐", "🚀"];
 const MEDIA = [["play-pause", "Play / Pause"], ["next", "Next track"], ["previous", "Previous track"], ["stop", "Stop"]];
 const VOLUME = [["up", "Volume up"], ["down", "Volume down"], ["mute", "Mute / unmute"]];
-const TYPES = [["media", "Media"], ["volume", "Volume"], ["app", "Open an app"], ["command", "Run a saved command"],
-  ["sound", "Play a sound"], ["macro", "Multi-action sequence"], ["page", "Switch page"],
-  ["page_back", "Back to previous page"], ["toggle", "Toggle between two actions"]];
+const TYPES = [["media", "Media"], ["volume", "Volume"], ["widget", "Live widget"], ["app", "Open an app"],
+  ["command", "Run a saved command"], ["sound", "Play a sound"], ["macro", "Multi-action sequence"],
+  ["page", "Switch page"], ["page_back", "Back to previous page"], ["toggle", "Toggle between two actions"]];
 const STEP_TYPES = [["media", "Media"], ["volume", "Volume"], ["app", "Open an app"], ["command", "Run a saved command"],
   ["sound", "Play a sound"]];
 const PAGE_HISTORY_MAX = 24;
@@ -215,6 +216,9 @@ function starterMedia(page, value, label, icon, color) {
 function starterVolume(page, value, label, icon, color) {
   return starterAction(page, label, icon, color, "volume", value);
 }
+function starterWidget(page, value, label, icon, color) {
+  return starterAction(page, label, icon, color, "widget", value);
+}
 function compact(list) {
   return list.filter(Boolean);
 }
@@ -223,12 +227,15 @@ const STARTERS = [
   {
     id: "essentials",
     name: "Essentials",
-    description: "Media, volume, daily apps and lock on one page.",
+    description: "Media, volume, daily apps, lock and live widgets on one page.",
     build() {
       const page = "p_main";
       return {
         pages: [starterPage(page, "Main")],
         buttons: compact([
+          starterWidget(page, "clock", "Clock", "🕒", COLORS[6]),
+          starterWidget(page, "cpu", "CPU", "📊", COLORS[1]),
+          starterWidget(page, "now_playing", "Now playing", "🎵", COLORS[2]),
           starterMedia(page, "previous", "Previous", "⏮️", COLORS[1]),
           starterMedia(page, "play-pause", "Play / Pause", "⏯️", COLORS[0]),
           starterMedia(page, "next", "Next", "⏭️", COLORS[1]),
@@ -667,15 +674,19 @@ function attachDrag(tile, button) {
 }
 
 /* ---------- button editor ---------- */
-function openEditor(existing) {
+function openEditor(existing, preset = "") {
+  const widgetPreset = !existing && preset === "widget";
   const d = existing ? structuredClone(existing)
-    : { id: "b_" + rand(), page: S.page, label: "New button", icon: "⭐", color: COLORS[0], confirm: false, action: { type: "media", value: "play-pause" } };
+    : { id: "b_" + rand(), page: S.page, label: widgetPreset ? "Clock" : "New button",
+        icon: widgetPreset ? WIDGET_ICONS.clock : "⭐", color: COLORS[0], confirm: false,
+        action: widgetPreset ? { type: "widget", value: "clock" } : { type: "media", value: "play-pause" } };
   let color = d.color;
 
   const label = h("input", { type: "text", maxlength: 24, value: d.label, id: "ed-label" });
   const ico = h("input", { type: "text", maxlength: 8, value: d.icon, id: "ed-icon" });
   const emojiRow = h("div", { class: "row-wrap" }, EMOJI.map((e) => h("button", { class: "emoji", "aria-label": `Use ${e}`, onclick: () => { ico.value = e; } }, e)));
   const iconRef = h("input", { type: "text", maxlength: 512, value: d.icon_ref || "", id: "ed-icon-ref", placeholder: "e.g. firefox or /path/to/icon.png" });
+  const iconUpload = createIconUpload({ refInput: iconRef, initialUrl: d.icon_url || "", idPrefix: "ed-icon-upload" });
   const swatches = COLORS.map((c) => {
     const s = h("button", { class: "swatch", "aria-label": `Colour ${c}`, "aria-pressed": c === color,
       onclick: () => { color = c; swatches.forEach((x) => x.setAttribute("aria-pressed", String(x === s))); } });
@@ -686,6 +697,8 @@ function openEditor(existing) {
   const valSel = h("select", { "aria-label": "Which one" });
   const macroBox = h("div", { class: "macro-builder", hidden: true });
   const toggleBox = h("div", { class: "toggle-builder", hidden: true });
+  const widgetNote = h("p", { class: "helper-text", hidden: true },
+    "Widgets show live laptop or phone data and never run anything when tapped.");
   let steps = d.action.type === "macro" && Array.isArray(d.action.steps)
     ? d.action.steps.map((s) => ({
         action: { type: (s.action || s).type, value: (s.action || s).value },
@@ -708,6 +721,7 @@ function openEditor(existing) {
   const optionsFor = (type) => {
     if (type === "media") return MEDIA;
     if (type === "volume") return VOLUME;
+    if (type === "widget") return WIDGETS;
     if (type === "app") return (S.cfg.apps || []).map((a) => [a.id, a.name]);
     if (type === "command") return (S.cfg.commands || []).map((c) => [c.id, c.name]);
     if (type === "sound") {
@@ -846,11 +860,12 @@ function openEditor(existing) {
   const fill = () => {
     const t = typeSel.value;
     const isMacro = t === "macro", isToggle = t === "toggle";
-    const isPage = t === "page", isBack = t === "page_back";
+    const isPage = t === "page", isBack = t === "page_back", isWidget = t === "widget";
     valSel.hidden = isMacro || isToggle || isBack;
     macroBox.hidden = !isMacro;
     toggleBox.hidden = !isToggle;
-    confField.hidden = isPage || isBack;
+    widgetNote.hidden = !isWidget;
+    confField.hidden = isPage || isBack || isWidget;
     if (confField.hidden) conf.checked = false;
     if (isMacro) {
       if (!steps.length) steps.push({ action: { type: "media", value: "play-pause" }, delay: 0 });
@@ -869,12 +884,33 @@ function openEditor(existing) {
     valSel.replaceChildren(...opts.map(([v, n]) => h("option", { value: v }, n)));
     valSel.value = t === d.action.type && opts.some((o) => o[0] === d.action.value) ? d.action.value : (opts[0] ? opts[0][0] : "");
   };
-  typeSel.onchange = () => { d.action = { type: typeSel.value, value: "" }; fill(); };
+  const widgetNames = new Set(WIDGETS.map(([, name]) => name));
+  typeSel.onchange = () => {
+    const type = typeSel.value;
+    const hadWidgetLabel = widgetNames.has(label.value.trim());
+    d.action = { type, value: "" };
+    if (type === "widget" && (!label.value.trim() || label.value.trim() === "New button" || hadWidgetLabel)) {
+      label.value = WIDGETS[0][1];
+      ico.value = WIDGET_ICONS[WIDGETS[0][0]];
+    } else if (type !== "widget" && hadWidgetLabel) {
+      label.value = "New button";
+      ico.value = "⭐";
+    }
+    fill();
+  };
+  valSel.addEventListener("change", () => {
+    if (typeSel.value !== "widget") return;
+    const meta = WIDGETS.find(([value]) => value === valSel.value);
+    if (!meta) return;
+    if (!label.value.trim() || widgetNames.has(label.value.trim())) label.value = meta[1];
+    if (!ico.value.trim() || Object.values(WIDGET_ICONS).includes(ico.value)) ico.value = WIDGET_ICONS[meta[0]];
+  });
   fill();
 
   const save = () => {
     const t = typeSel.value;
-    const nd = { ...d, label: label.value.trim(), icon: ico.value.trim() || "⭐", color,
+    const fallbackIcon = t === "widget" ? (WIDGET_ICONS[valSel.value] || "⭐") : "⭐";
+    const nd = { ...d, label: label.value.trim(), icon: ico.value.trim() || fallbackIcon, color,
       confirm: confField.hidden ? false : conf.checked };
     if (t === "macro") {
       if (!steps.length) { toast("Add at least one step", "error"); return; }
@@ -941,9 +977,10 @@ function openEditor(existing) {
     h("div", { class: "field" },
       h("label", { for: "ed-icon-ref" }, "Real icon (optional)"),
       iconRef,
-      h("p", { class: "helper-text" }, "Theme icon name or absolute image path. Leave blank to use the app's system icon automatically.")),
+      iconUpload.el,
+      h("p", { class: "helper-text" }, "Theme icon name, absolute image path, or an icon uploaded from this phone. Leave blank to use the app's system icon automatically.")),
     h("div", { class: "field" }, h("span", { class: "lab" }, "Colour"), h("div", { class: "row-wrap" }, swatches)),
-    h("div", { class: "field" }, h("label", { for: "ed-type" }, "What it does"), typeSel, valSel, macroBox, toggleBox),
+    h("div", { class: "field" }, h("label", { for: "ed-type" }, "What it does"), typeSel, valSel, macroBox, toggleBox, widgetNote),
     confField,
     h("div", { class: "actions" },
       h("button", { class: "btn primary", onclick: save }, "Save"),
@@ -984,7 +1021,8 @@ function render() {
   });
   if (editing) chips.push(h("button", { onclick: addPage }, icon("plus"), "Page"));
   const tiles = S.cfg.buttons.filter((b) => b.page === S.page).map((b) => {
-    const tile = deckTile(b, editing ? () => openEditor(b) : tapButton);
+    const tap = editing ? () => openEditor(b) : (b.action && b.action.type === "widget" ? null : tapButton);
+    const tile = deckTile(b, tap);
     if (editing) attachDrag(tile, b);
     return tile;
   });
@@ -1004,6 +1042,7 @@ function render() {
   const editbar = editing ? h("div", { class: "deck-editbar" },
     h("button", { class: "btn small", onclick: renamePage }, "Rename"),
     h("button", { class: "btn small", onclick: editTriggers }, "Triggers"),
+    h("button", { class: "btn small", onclick: () => openEditor(null, "widget") }, icon("plus"), "Widget"),
     pages.length > 1 ? h("button", { class: "btn small", disabled: index === 0, title: "Move page earlier",
       "aria-label": "Move page earlier", onclick: () => movePage(-1) }, "←") : null,
     pages.length > 1 ? h("button", { class: "btn small", disabled: index === pages.length - 1,

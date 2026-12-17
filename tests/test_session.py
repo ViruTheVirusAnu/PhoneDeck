@@ -72,10 +72,12 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
                                  handler=handler))
         reg.register(ActionType("toggle", lambda a, c: {"type": "toggle", "states": a["states"]},
                                  handler=handler))
+        reg.register(ActionType("widget", lambda a, c: {"type": "widget", "value": a.get("value")},
+                                 handler=handler))     # the session must refuse it even if bound
 
         self.cfg = {"apps": [{"id": "x", "name": "X", "argv": ["x"]}], "commands": [],
                     "buttons": [button("b1"), button("b2", confirm=True),
-                                button("b3", "power", "x")]}
+                                button("b3", "power", "x"), button("b_widget", "widget", "clock")]}
         self.hub = FakeHub()
         self.connections = Connections()
         self.services = Services(
@@ -222,6 +224,14 @@ class SessionTests(unittest.IsolatedAsyncioTestCase):
         await self.say(sock, {"type": "press", "id": "b1"})
         self.assertEqual(len(self.calls), 1)
         self.assertEqual(sock.types(), ["ready"])                        # V1-style: no ack
+
+    async def test_widget_keys_are_display_only(self):
+        sock, _ = await self.connect()
+        await self.say(sock, {"type": "press", "id": "b_widget", "rid": 20})
+        ack = [m for m in sock.sent if m["type"] == "ack" and m.get("rid") == 20][0]
+        self.assertEqual((ack["ok"], ack["error"]["code"]), (False, "bad_request"))
+        self.assertEqual(self.calls, [])
+        self.assertEqual(self.hub.pokes, 0)
 
     async def test_unknown_button(self):
         sock, _ = await self.connect()

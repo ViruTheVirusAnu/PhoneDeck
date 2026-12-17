@@ -1,22 +1,41 @@
 """Tests for the V2.4 icon engine: theme resolution, safe serving and public views."""
 
 import copy
+import hashlib
+import stat
+import struct
 import sys
 import tempfile
 import unittest
+import zlib
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from phonedeck import art  # noqa: E402
 from phonedeck import config as cfgmod  # noqa: E402
 from phonedeck import icons  # noqa: E402
-from tests.test_server_glue import GlueBase  # noqa: E402
+from tests.test_server_glue import GlueBase, FakeRequest, body_of  # noqa: E402
 from fastapi import HTTPException  # noqa: E402
 
 
 SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48"><rect width="48" height="48"/></svg>'
 PNG = b"\x89PNG\r\n\x1a\n" + b"phone-deck-test"
+
+
+def valid_png(width=16, height=16):
+    """A small structurally valid PNG for upload tests (correct CRCs and IEND)."""
+    def chunk(kind, data):
+        return (struct.pack(">I", len(data)) + kind + data
+                + struct.pack(">I", zlib.crc32(kind + data) & 0xffffffff))
+
+    raw = b"".join(b"\x00" + b"\x20\x60\xa0" * width for _ in range(height))
+    return (b"\x89PNG\r\n\x1a\n"
+            + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(raw))
+            + chunk(b"IEND", b""))
+
 
 
 class IconEngineTests(unittest.TestCase):
@@ -135,6 +154,70 @@ class IconEngineTests(unittest.TestCase):
         self.assertEqual(cfgmod.validate_layout(layout, cfg)["buttons"][0]["icon_ref"], "media-playback-start")
 
 
+class CustomIconTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old_config = cfgmod.CONFIG_FILE
+        cfgmod.CONFIG_FILE = Path(self.tmp.name) / "config.json"
+        icons.clear_cache()
+
+    def tearDown(self):
+        cfgmod.CONFIG_FILE = self.old_config
+        icons.clear_cache()
+        self.tmp.cleanup()
+
+    def test_save_is_content_addressed_and_served(self):
+        data = valid_png(32, 32)
+        ref = icons.save_custom_icon(data)
+        self.assertRegex(ref, r"^custom:[0-9a-f]{24}$")
+        self.assertEqual(icons.save_custom_icon(data), ref)
+
+        path = icons.resolve_icon(ref)
+        self.assertIsNotNone(path)
+        self.assertEqual(path, Path(self.tmp.name) / "icons" / f"{ref[7:]}.png")
+        self.assertEqual(path.read_bytes(), data)
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+
+        url = icons.icon_url(ref)
+        self.assertRegex(url, r"^/api/icons/[0-9a-f]{24}$")
+        served = icons.get_icon(url.rsplit("/", 1)[-1])
+        self.assertEqual(served, (path, "image/png"))
+
+        different = icons.save_custom_icon(valid_png(32, 33))
+        self.assertNotEqual(different, ref)
+
+    def test_upload_validation_rejects_broken_or_oversize_pngs(self):
+        good = valid_png(8, 8)
+        bad_crc = good[:-1] + bytes([good[-1] ^ 0xFF])
+        cases = (
+            b"", b"not a png", good[:20], good + b"trailing",
+            bad_crc, valid_png(1025, 1), valid_png(1, 1025),
+            b"x" * (icons.MAX_CUSTOM_ICON_BYTES + 1),
+        )
+        for data in cases:
+            with self.assertRaises(ValueError):
+                icons.save_custom_icon(data)
+
+    def test_custom_refs_stay_inside_the_icon_directory(self):
+        outside = Path(self.tmp.name) / "outside.png"
+        outside.write_bytes(valid_png(4, 4))
+        digest = hashlib.sha256(outside.read_bytes()).hexdigest()[:24]
+        self.assertIsNone(icons.resolve_icon(f"custom:{digest}"))
+        for bad in ("custom:../../etc/passwd", "custom:" + "A" * 24, "custom:" + "a" * 23,
+                    "custom:" + "a" * 25, "custom:", 42):
+            self.assertIsNone(icons.resolve_icon(bad))
+
+    def test_custom_ref_is_accepted_by_config_and_layout_validation(self):
+        ref = icons.save_custom_icon(valid_png(24, 24))
+        app = cfgmod.validate_app({"id": "x", "argv": ["x"], "icon_ref": ref})
+        self.assertEqual(app["icon_ref"], ref)
+        cfg = cfgmod.validate_config(copy.deepcopy(cfgmod.DEFAULT_CONFIG))
+        layout = {"pages": cfg["pages"], "buttons": [{
+            "id": "b_x", "page": "main", "label": "X", "icon": "⭐", "color": "#4de2ff",
+            "action": {"type": "media", "value": "play-pause"}, "icon_ref": ref}]}
+        self.assertEqual(cfgmod.validate_layout(layout, cfg)["buttons"][0]["icon_ref"], ref)
+
+
 class ServerIconEndpointTests(GlueBase):
     async def test_icon_endpoint_serves_only_registered_files(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -150,3 +233,75 @@ class ServerIconEndpointTests(GlueBase):
             with self.assertRaises(HTTPException) as cm:
                 await self.srv.get_icon_file("0" * 24)
             self.assertEqual(cm.exception.status_code, 404)
+
+    async def test_upload_icon_requires_a_token_and_validates_png(self):
+        data = valid_png(24, 24)
+        with self.assertRaises(HTTPException) as cm:
+            await self.srv.upload_icon(FakeRequest(data))
+        self.assertEqual(cm.exception.status_code, 401)
+
+        token = await self.pair()
+        result = await self.srv.upload_icon(FakeRequest(data, headers={"Authorization": f"Bearer {token}"}))
+        self.assertRegex(result["ref"], r"^custom:[0-9a-f]{24}$")
+        self.assertRegex(result["url"], r"^/api/icons/[0-9a-f]{24}$")
+        served = await self.srv.get_icon_file(result["url"].rsplit("/", 1)[-1])
+        self.assertEqual(Path(served.path).read_bytes(), data)
+        self.assertEqual(served.media_type, "image/png")
+
+        bad = await self.srv.upload_icon(FakeRequest(b"not a png",
+                                                     headers={"Authorization": f"Bearer {token}"}))
+        self.assertEqual(bad.status_code, 400)
+        self.assertIn("PNG", body_of(bad)["error"])
+
+        huge = await self.srv.upload_icon(FakeRequest(
+            b"x" * (icons.MAX_CUSTOM_ICON_BYTES + 1),
+            headers={"Authorization": f"Bearer {token}"}))
+        self.assertEqual(huge.status_code, 413)
+
+        declared = await self.srv.upload_icon(FakeRequest(
+            data, headers={"Authorization": f"Bearer {token}",
+                           "Content-Length": str(icons.MAX_CUSTOM_ICON_BYTES + 1)}))
+        self.assertEqual(declared.status_code, 413)
+
+    async def test_art_endpoint_serves_registered_local_art(self):
+        art.clear_cache()
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cover.png"
+            path.write_bytes(valid_png(16, 16))
+            url = art.public_url(path.as_uri())
+            art_id = url.rsplit("/", 1)[-1]
+            response = await self.srv.get_art_file(art_id)
+            self.assertEqual(bytes(response.body), valid_png(16, 16))
+            self.assertEqual(response.media_type, "image/png")
+            self.assertIn("max-age=600", response.headers["Cache-Control"])
+            with self.assertRaises(HTTPException) as cm:
+                await self.srv.get_art_file("0" * 24)
+            self.assertEqual(cm.exception.status_code, 404)
+            with self.assertRaises(HTTPException):
+                await self.srv.get_art_file("../../etc/passwd")
+        art.clear_cache()
+
+    async def test_now_playing_exposes_only_an_opaque_art_url(self):
+        np = await self.srv.poll_now_playing()
+        self.assertEqual(np["title"], "Around the World")
+        self.assertRegex(np["art"], r"^/api/art/[0-9a-f]{24}$")
+        self.assertNotIn("x/y.jpg", np["art"])
+
+    async def test_custom_icon_round_trips_through_layout_and_public_view(self):
+        token = await self.pair()
+        ref = icons.save_custom_icon(valid_png(20, 20))
+        original = self.srv.state["cfg"]
+        try:
+            cfg = self.srv.state["cfg"]
+            layout = {"pages": cfg["pages"], "buttons": [{
+                "id": "b_upload", "page": cfg["pages"][0]["id"], "label": "Uploaded", "icon": "⭐",
+                "color": "#4de2ff", "action": {"type": "media", "value": "play-pause"},
+                "icon_ref": ref}], "rev": cfg["layout_rev"]}
+            response = await self.srv.put_layout(self.authed(token, layout))
+            button = body_of(response)["config"]["buttons"][0]
+            self.assertEqual(button["icon_ref"], ref)
+            self.assertRegex(button["icon_url"], r"^/api/icons/[0-9a-f]{24}$")
+            served = await self.srv.get_icon_file(button["icon_url"].rsplit("/", 1)[-1])
+            self.assertEqual(Path(served.path).read_bytes(), valid_png(20, 20))
+        finally:
+            self.srv.state["cfg"] = original

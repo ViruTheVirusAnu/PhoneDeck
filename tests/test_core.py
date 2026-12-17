@@ -26,7 +26,8 @@ class ParseTests(unittest.TestCase):
         np = parse_now_playing("Playing\tDaft Punk\tAround the World\thttps://x/y.jpg\tspotify\n")
         self.assertEqual(np["title"], "Around the World")
         self.assertEqual(np["art"], "https://x/y.jpg")
-        self.assertEqual(parse_now_playing("Paused\t\t\tfile:///a.png\tvlc")["art"], "")
+        self.assertEqual(parse_now_playing("Paused\t\t\tfile:///a.png\tvlc")["art"], "file:///a.png")
+        self.assertEqual(parse_now_playing("Playing\t\t\tjavascript:alert(1)\tx")["art"], "")
         self.assertEqual(parse_now_playing("")["status"], "Stopped")
 
     def test_players_arg(self):

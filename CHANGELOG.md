@@ -5,9 +5,9 @@ All notable changes to PhoneDeck will be documented here.
 ## [Unreleased]
 
 ### Added
-- README screenshots for the Dashboard, Deck, landscape focus deck, Audio Control Center, live graphs and Party
-  mode. They are captured from the fake-data browser smoke run, so no real telemetry, app list or audio state is
-  published.
+- README screenshots for the Dashboard, Deck, landscape focus deck, Audio Control Center, live graphs, Party mode,
+  icon upload, Aura mode and Techno mode. They are captured from the fake-data browser smoke run, so no real
+  telemetry, app list or audio state is published.
 - Server release workflow for `v*` tags. It verifies the tag against `pyproject.toml`, `phonedeck.__version__` and
   `CHANGELOG.md`, builds a source archive, writes `SHA256SUMS.txt`, and publishes both to the GitHub Release.
 - CI now runs the browser smoke test on every push and keeps its screenshots as an artifact, adds Python 3.14 to
@@ -22,19 +22,64 @@ All notable changes to PhoneDeck will be documented here.
   and colour. The deck starts on state 1; each press runs the other action, and the state changes only after the
   laptop accepts it. Every connected phone sees the same state. It is kept in memory, so a restart returns every
   toggle to state 1. Capability checks and "Ask before running" apply to the action that is about to run.
+- **Live widget keys.** The editor offers **Clock**, **Date**, **CPU**, **Volume** and **Now playing**, and the deck
+  edit bar has a **Widget** shortcut. Widgets paint live hub data directly on the key matrix, with the clock
+  ticking every second, and refresh in place without rebuilding the deck. They are display-only: tapping one sends
+  nothing, and the laptop refuses a forged widget press. The Essentials starter now includes clock, CPU and
+  now-playing examples.
+- **Aura mode.** **Aura** is the fourth theme choice, and there is also a spark in the top bar and a switch in
+  **Settings → Appearance**. It turns the whole interface into a neon glass skin over a slow aurora drawn on a
+  phone-side canvas. The aurora reacts to CPU load and whether the
+  laptop is playing, and the scanline glass treatment covers the nav, keys, sheets and dialogs. The choice is
+  remembered, reduced-motion devices get a still sky, and picking Dark or Light leaves Aura. It is presentation
+  only: switching it on sends nothing to the laptop, and the server has no Aura endpoint or capability.
+- **Techno mode.** **Techno** is the fifth theme choice. It replaces the whole interface with a wireframe HUD:
+  chamfered buttons and keys, corner brackets on panels, uppercase telemetry labels, square neon sliders, a
+  perspective circuit floor and data streams that react to CPU load and playback, plus a short **SYSTEM ONLINE**
+  ignition overlay when the skin starts. It is drawn on a phone-side canvas and sends nothing to the laptop.
+  Reduced-motion devices get a still wireframe with no ignition animation, and the choice is remembered.
+  Telemetry tiles, the five-way theme picker, the deck header and page chips stay aligned from 360px up.
+- **Haptic feedback.** Buttons, navigation tabs and deck keys give a crisp tactile tick, sliders tick while
+  dragged and settle on release, and success, errors and switching Aura on use distinct patterns.
+  **Settings → Appearance → Haptics** has an On/Off switch, **Light / Normal / Strong** strength that is
+  remembered on the phone, and a **Preview** button. Browsers use the Vibration API; the Android shell adds the
+  `VIBRATE` permission and routes haptics through its native bridge so system feedback settings still apply.
 - **Starter decks and portable deck profiles.** **Deck tools** (the gear beside Focus) offers Essentials, Work
   and Play starters built only from apps and commands already allowlisted on this laptop. Export writes pages and
   buttons to JSON and strips server-generated icon URLs; import sends a profile back through the normal layout
-  validation. Apps, commands, devices and pairing tokens are never included or added by a profile.
+  validation. Apps, commands, devices and pairing tokens are never included or added by a profile. Widget keys are
+  portable like any other display key.
 - **Adaptive focus grid.** Focus mode now chooses its column count from the key count and the screen aspect
   instead of always using eight, keeping dead slots to a minimum. For example, 13 keys become 7×2 on a landscape
   phone and 15 become 5×3. Rows stretch to fill the screen, and sparse portrait pages use larger keys.
 - **Android keep screen on.** The Android overflow menu has a remembered **Keep screen on** switch. While the
   deck is open it sets `FLAG_KEEP_SCREEN_ON`; pausing the app or returning to the connect screen clears it. No
   wake-lock permission is added.
+- **Album art in Party mode.** The Party overlay shows the current cover as a dimmed backdrop behind the Bars and
+  Glow shows, and pulses it subtly with the bass (held still for reduced motion). The media card and Deck touch
+  strip use the same cover. Phones only receive opaque same-origin `/api/art/<id>` URLs: the laptop maps the
+  player's `mpris:artUrl` itself, accepting local image files or fetching public `http(s)` art with a 4 second
+  timeout, 5 MB cap, signature check, three-redirect limit and a guard rejecting loopback, private and link-local
+  addresses on every hop. Raw paths and external image hosts never reach the page, so the CSP stays unchanged.
+- **Beat-synced haptics.** Party mode has a remembered **Beat haptics** toggle next to Bars/Glow. A small bass
+  onset detector compares the low bands with a recent average, requires a real rise above a minimum level and
+  enforces a ~280 ms cooldown before calling the existing `buzz("beat")` pattern, so steady loud music does not
+  buzz continuously. It still respects the global Haptics switch and Light/Normal/Strong strength; no new
+  permission or APK is needed.
+- **Upload an icon from the phone.** The button editor and app editor gain an **Upload icon** picker: choose a
+  photo, drag to reposition, zoom, and crop to a square 256×256 PNG on the phone (decoded without `blob:` URLs to
+  keep the strict CSP). `POST /api/icons` accepts the PNG from a paired phone, validates signature, chunk CRCs,
+  exact IEND, 1–1024 px dimensions and the 512 KB cap, then stores it content-addressed with `0600` permissions
+  under the config directory and returns a `custom:<24-hex>` reference plus an opaque `/api/icons/<id>` preview
+  URL. The reference is saved as `icon_ref` through the existing layout/app APIs and survives restart; **Remove**
+  or editing the field falls back to the emoji or theme icon.
 - Deck editor polish: duplicate a button, duplicate a page, and move pages earlier or later.
 
 ### Changed
+- **Dashboard command center.** The Dashboard keeps a single column on phones, then becomes a 12-column
+  bento layout on tablets and desktops: the laptop card and Party mode share a row, Cooling runs horizontally
+  and Quick deck sits beside Quick apps. It gains a clearer header, status pill and summary counts, built on
+  component tokens layered over the existing theme palette.
 - **The Deck fills the phone.** The key matrix is sized from the real viewport instead of a fixed 4-column grid:
   portrait pages typically use 3 columns, and the landscape focus deck picks the column count that leaves the
   fewest empty slots and best matches the screen. Rows stretch to the available height; pages with too many keys
@@ -47,6 +92,10 @@ All notable changes to PhoneDeck will be documented here.
   browser job and the remaining on-device verification work.
 
 ### Fixed
+- Screen readers now hear screen changes, connection status and error toasts through live regions. Sheets,
+  dialogs and Party mode make the screen behind them inert and restore focus to the opener, and Escape closes
+  Party mode. Text fields keep a visible keyboard focus ring, stale sync times turn warning-coloured, and touch
+  targets reach 44px on phones across every theme, including the Techno HUD.
 - The Deck header keeps its actions reachable on narrow phones. **Deck tools** is now a gear button with an
   accessible label, and the header can wrap instead of clipping the rightmost button.
 

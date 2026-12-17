@@ -16,7 +16,7 @@ CFG = {"apps": [{"id": "firefox", "argv": ["firefox"]}], "commands": [{"id": "lo
 class RegistryTests(unittest.IsolatedAsyncioTestCase):
     def test_builtin_types_present(self):
         self.assertEqual(REGISTRY.names(), ["app", "command", "macro", "media", "page", "page_back",
-                                            "sound", "toggle", "volume", "volume_set"])
+                                            "sound", "toggle", "volume", "volume_set", "widget"])
 
     def test_valid_actions_pass_and_are_cleaned(self):
         self.assertEqual(REGISTRY.validate({"type": "media", "value": "next", "junk": 1}, CFG),
@@ -87,6 +87,24 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
                 REGISTRY.validate(bad, CFG)
         with self.assertRaises(ValueError):
             REGISTRY.validate({"type": "page", "value": "apps"}, {"apps": []})
+
+    def test_widget_keys_are_display_only_and_strictly_allowlisted(self):
+        for value in ("clock", "date", "cpu", "volume", "now_playing"):
+            self.assertEqual(REGISTRY.validate({"type": "widget", "value": value}, CFG),
+                             {"type": "widget", "value": value})
+        for bad in ({"type": "widget", "value": "weather"}, {"type": "widget", "value": ""},
+                    {"type": "widget", "value": ["clock"]}, {"type": "widget"}):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                REGISTRY.validate(bad, CFG)
+        # Display-only logic never becomes a macro step or a toggle state.
+        for wrapped in (
+            {"type": "macro", "steps": [{"action": {"type": "widget", "value": "clock"}}]},
+            {"type": "toggle", "states": [
+                {"action": {"type": "widget", "value": "clock"}},
+                {"action": {"type": "media", "value": "next"}}]},
+        ):
+            with self.subTest(wrapped=wrapped), self.assertRaises(ValueError):
+                REGISTRY.validate(wrapped, CFG, for_button=True)
 
     def test_toggle_has_exactly_two_cleaned_states(self):
         action = {"type": "toggle", "states": [

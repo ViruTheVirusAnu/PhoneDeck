@@ -41,7 +41,7 @@
 - [x] Live button states for media and volume
 - [x] Context-aware pages with best-effort active-window switching (`kdotool` on KDE Wayland; Hyprland, Sway,
       X11 adapters) — validated on a live KDE Wayland session
-- [ ] Custom icon upload/cropping from the phone
+- [x] Custom icon upload/cropping from the phone
 
 ## V2.5 — Integrations
 - [ ] OBS WebSocket: scenes, record/stream, mic mute, source visibility
@@ -53,7 +53,7 @@
 ## V2.6 — Party Mode
 - [x] Audio-reactive light show from the laptop's own output monitor (`pw-cat`, 8 bands, 20 Hz over the session socket)
 - [x] Bars and ambient Glow looks, with the now-playing title
-- [ ] Album-art background and beat-synced haptics
+- [x] Album-art background and beat-synced haptics
 
 ## V2.7 — Control Center
 - [x] Advanced system monitor with live graphs
@@ -68,9 +68,12 @@
 - [x] Page keys and folder-style back keys with visit history
 - [x] Page duplicate/reorder and button duplicate in the editor
 - [x] Shared two-state toggle keys with per-state label, icon and colour
+- [x] Live display-only widget keys (clock, date, CPU, volume, now playing)
 - [x] Starter decks built only from existing allowlisted apps and commands
 - [x] Portable deck profile export/import (pages and buttons only)
 - [x] Android keep-screen-on while the deck is open
+- [x] Aura mode: a phone-side live aurora skin that reacts to laptop load and playback
+- [x] App-wide haptic feedback with native Android haptics and a Settings switch
 - [ ] On-device verification of the Deck portrait and Focus landscape layouts
 - [ ] Release the 2.8.0 server tag and Android APK
 

@@ -4,9 +4,13 @@ Your Android phone as a touchscreen control panel for a Linux PC (built for Cach
 
 The Control Center adds live telemetry with graphs, an adaptive landscape focus deck, an Audio Control Center
 (master volume, output device, app mixer and scenes) and safe HP fan Auto/Max control. The deck also has page and
-folder keys, shared two-state toggles, starter decks and portable deck profiles, on top of the multi-screen phone
-app, Apps/Commands manager, device capabilities, discovered apps, command templates, soundboard, macros, backups
-and clipboard bridge. Everything stays on your LAN.
+folder keys, shared two-state toggles, live widget keys, starter decks and portable deck profiles. **Party mode**
+shows the now-playing album art behind its light show and can pulse the phone with beat-synced haptics, and
+buttons or apps can use an icon cropped and uploaded from the phone. **Aura mode** repaints the whole interface as
+a live aurora that reacts to laptop load and playback; **Techno mode** turns it into a wireframe HUD with an
+animated circuit floor, angular controls and an ignition sequence. Both sit on top of the multi-screen phone app,
+Apps/Commands manager, device capabilities, discovered apps, command templates, soundboard, macros, backups and
+clipboard bridge. Everything stays on your LAN.
 
 ## Screenshots
 
@@ -17,9 +21,29 @@ deck is landscape and the Audio card is a close-up.
 |:---:|:---:|:---:|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Deck](docs/screenshots/deck.png) | ![Landscape focus deck](docs/screenshots/deck-focus.png) |
 
+| Tablet dashboard | Desktop dashboard |
+|:---:|:---:|
+| ![Tablet dashboard](docs/screenshots/dashboard-tablet.png) | ![Desktop dashboard](docs/screenshots/dashboard-desktop.png) |
+
 | Audio Control Center | Live graphs | Party mode |
 |:---:|:---:|:---:|
 | ![Audio Control Center](docs/screenshots/audio.png) | ![Live graphs](docs/screenshots/graphs.png) | ![Party mode](docs/screenshots/party.png) |
+
+| Aura mode | Aura deck | Aura settings |
+|:---:|:---:|:---:|
+| ![Aura mode](docs/screenshots/aura.png) | ![Aura deck](docs/screenshots/aura-deck.png) | ![Aura settings](docs/screenshots/aura-settings.png) |
+
+| Techno ignition | Techno dashboard |
+|:---:|:---:|
+| ![Techno ignition](docs/screenshots/techno-boot.png) | ![Techno dashboard](docs/screenshots/techno.png) |
+
+| Techno deck | Techno settings |
+|:---:|:---:|
+| ![Techno deck](docs/screenshots/techno-deck.png) | ![Techno settings](docs/screenshots/techno-settings.png) |
+
+| Icon upload |
+|:---:|
+| ![Cropping and uploading an icon from the phone](docs/screenshots/icon-upload.png) |
 
 ## How it fits together
 
@@ -43,11 +67,11 @@ against its own allowlists, capabilities and confirmation flags before running a
 
 | Screen | What it does |
 |---|---|
-| Dashboard | Laptop status, now playing, **Audio** (master volume, output, mixer and scenes), telemetry, HP Cooling (Auto/Max), quick shortcuts and **Party mode**. |
-| Deck | Multi-page custom buttons (apps, commands, media, volume, multi-action sequences, two-state toggles, page/back keys, sounds) with real icons, drag-to-reorder, adaptive grids, live states, app-triggered pages, starter decks and portable profiles. |
+| Dashboard | Laptop status, now playing with album art, **Audio** (master volume, output, mixer and scenes), telemetry, HP Cooling (Auto/Max), quick shortcuts and **Party mode** with album art and optional beat haptics. |
+| Deck | Multi-page custom buttons (apps, commands, media, volume, multi-action sequences, two-state toggles, page/back keys, sounds) and live display-only widgets (clock, date, CPU, volume, now playing) with real or phone-uploaded icons, drag-to-reorder, adaptive grids, live states, app-triggered pages, starter decks and portable profiles. |
 | Apps | Discovered `.desktop` apps, custom apps, commands and command templates. Managers can add/edit/delete. |
 | Tools | Clipboard bridge (send/get text), per-app volume mixer with saved scenes, and the soundboard. |
-| Settings | Theme, fullscreen, paired devices, pairing codes, caps and connection details. |
+| Settings | Theme (Dark, Light, System, Aura, Techno), haptics, fullscreen, paired devices, pairing codes, caps and connection details. |
 
 ## Install
 
@@ -110,10 +134,17 @@ already-connected phone; there is no need to re-pair.
 
 ## Customise
 
+* **Dashboard:** a single column on phones, and a two-column bento on tablets and desktops. The laptop card and
+  Party mode share a row, Cooling stretches horizontally, and Quick deck sits beside Quick apps.
 * **Deck:** tap the pencil, then any button to edit it, or "Add button". Pages are the chips at the top. While
   editing, long-press a button and drag it over another to reorder. Buttons use the app's real system icon when one
   is available; the emoji is the fallback. An optional **Real icon** field accepts a theme icon name (for example
   `firefox`) or an absolute image path.
+* **Upload an icon from the phone:** beside **Real icon** in the button editor (or the app editor), tap
+  **Upload icon**, choose a photo, drag to reposition it, zoom, and tap **Use this crop**. The phone exports a
+  square 256×256 PNG, uploads it once to the laptop, and fills in a `custom:<hash>` reference with a preview;
+  **Remove** clears it. The laptop stores the validated PNG under its config directory and serves it through the
+  same opaque `/api/icons/<id>` URL as theme icons. Emoji remains the fallback.
 * **Pages and folder keys:** while editing, use the **+ Page** chip to add a page, then rename, duplicate, reorder
   or delete it from the edit bar. A button can switch to another page, and a **Back to previous page** key returns
   through the pages you visited. Deleting a page also removes its buttons and any shortcuts that pointed to it.
@@ -122,6 +153,24 @@ already-connected phone; there is no need to re-pair.
   label, icon and colour. The deck starts on state 1 and each press runs the other action. The state changes only
   after the laptop acknowledges the action, so a failed press leaves the key unchanged. Every phone sees the same
   state; it lives in memory and returns to state 1 when the server restarts.
+* **Live widget keys:** choose **Live widget** in the button editor, or use the **Widget** shortcut in the deck edit
+  bar, then pick **Clock**, **Date**, **CPU**, **Volume** or **Now playing**. Widgets paint the same live data as
+  the Dashboard and refresh in place; the clock also shows seconds. They are display-only, so tapping one never
+  sends an action, and the laptop refuses a forged widget press. The **Essentials** starter includes clock, CPU and
+  now-playing examples.
+* **Aura mode:** choose **Aura** in **Settings → Appearance → Theme**, tap the spark in the top bar, or use the
+  switch below. The whole app switches to a neon glass skin over an animated aurora, and the sky shifts with CPU
+  load and playback. It is drawn on the phone and sends nothing to the laptop. The choice is remembered;
+  reduced-motion devices get a still sky, and picking Dark, Light or System turns Aura off.
+* **Techno mode:** choose **Techno** in **Settings → Appearance → Theme**. The entire interface switches to a
+  wireframe HUD: chamfered controls, corner brackets, uppercase telemetry labels, neon sliders, a live circuit
+  floor and data streams that react to CPU load and playback, plus a short **SYSTEM ONLINE** ignition overlay.
+  It is drawn on the phone and sends nothing to the laptop. The choice is remembered, and reduced-motion devices
+  get a still wireframe with no ignition animation.
+* **Haptics:** buttons, navigation and deck keys give a crisp tick, and sliders tick while dragged and settle on
+  release. Success, error and Aura use distinct patterns. **Settings → Appearance → Haptics** has an On/Off switch,
+  **Light / Normal / Strong** strength, and a **Preview** button. Browsers use the phone's Vibration API; inside
+  the Android app the same events go through native system haptics.
 * **Focus mode:** tap **Focus** for a full-screen landscape key matrix. The grid picks the column count that leaves
   the fewest empty keys and best matches the screen, then stretches the rows to fill the phone. The top bar, bottom
   nav and touch strip disappear; **Exit** restores them.
@@ -158,8 +207,10 @@ already-connected phone; there is no need to re-pair.
   silences everything. **Save scene** stores the current mix so you can restore it later with one tap. The same
   mixer and scenes remain available on the Tools screen.
 * **Party mode:** open it from the Dashboard. The phone becomes a full-screen light show that pulses with
-  whatever the laptop is playing (Bars or Glow). It listens to the laptop's own output monitor, never the
-  microphone, and stops when you close it.
+  whatever the laptop is playing (Bars or Glow), with the current album art as a dimmed background when the player
+  reports one. It listens to the laptop's own output monitor, never the microphone, and stops when you close it.
+  **Beat haptics** (on by default) gives a short buzz on detected bass hits; toggle it off for a silent show. The
+  choice is remembered on the phone and still respects **Settings → Appearance → Haptics** and its strength.
 * **Port:** change `server.port` in `config.json` and restart. Each save keeps the last 5 backups.
 * **Laptop name:** run `systemctl --user edit phonedeck`, add `Environment=PHONEDECK_HOST_NAME=Studio-PC` under
   `[Service]`, then restart the service. It defaults to the machine hostname.
@@ -177,6 +228,14 @@ already-connected phone; there is no need to re-pair.
   the deck button. Discovered apps and command templates require `manage`.
 * Audio output switching accepts only a sink id that `wpctl status` reports right now. Mixer and scene changes
   address only live playback streams; neither path can name an arbitrary PipeWire node.
+* Album art reaches the phone only through opaque `/api/art/<id>` URLs resolved by the laptop from the player's
+  own MPRIS metadata. Remote art must be a public `http(s)` image, is fetched with a short timeout, a 5 MB cap and
+  a redirect limit, and rejects loopback, private and link-local addresses on every hop; local art must be a
+  regular image file. The phone never receives a raw path or makes an external image request.
+* Uploaded icons are cropped on the phone and accepted at `POST /api/icons` only from a paired device. The laptop
+  requires a structurally valid PNG (signature, chunk CRCs, exact IEND), 1–1024 px per side and at most 512 KB,
+  stores it content-addressed with `0600` permissions under its config directory, and exposes it only as an
+  opaque `/api/icons/<id>` URL. The strict CSP stays `img-src 'self' data:`; no `blob:` or remote image origins.
 * HTTP responses carry a strict CSP restricted to same-origin WebSockets, plus `nosniff`, `DENY` framing and
   `no-referrer`. Do not port-forward this service; use only on networks you trust.
 
@@ -207,6 +266,8 @@ Check which one is active: `systemctl is-active ufw firewalld`
 | No sound clips in Tools | Add audio files to `~/.local/share/sounds` or `/usr/share/sounds`. |
 | Party mode says `pw-cat` is missing | Install PipeWire: `sudo pacman -S pipewire`. |
 | Party mode stays silent | Play something on the laptop and check that the default output is the one you hear (`wpctl status`). |
+| Party mode shows no album art | The player must report `mpris:artUrl` (`playerctl metadata mpris:artUrl`). Remote art is only fetched from public `http(s)` hosts, never LAN or private addresses. |
+| Icon upload says the laptop rejected it | Pick a PNG, JPEG, WebP or GIF under 25 MB. The laptop stores only a valid PNG up to 1024 px and 512 KB after the phone crops it. |
 | Actions say "needs confirmation" | Re-send with the confirmation sheet, or remove the button's confirm flag on the laptop. |
 
 ## Uninstall
@@ -215,7 +276,7 @@ Check which one is active: `systemctl is-active ufw firewalld`
 
 ## Tests and development
 
-* `python3 -m unittest discover -s tests -v` — no network needed (302 tests).
+* `python3 -m unittest discover -s tests -v` — no network needed (340 tests).
 * `bash scripts/test_install.sh` — installer rollback self-test with fake `systemctl`.
 * Browser smoke test: `python3 tests/browser/smoke_ui.py` (needs `pip install -r requirements-dev.txt` and
   `playwright install chromium`). The older `tests/browser/ui_suite.py` files target the pre-2.4 UI and are legacy.

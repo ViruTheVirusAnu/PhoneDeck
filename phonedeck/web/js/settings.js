@@ -1,9 +1,9 @@
 /* Settings: appearance, connection details, and full device management. */
-import { $, S, ago, bus, buzz, closeSheet, confirmDialog, getTheme, h, icon, openSheet, setTheme, syncDisabled, textDialog, toast } from "./core.js";
+import { $, S, ago, bus, buzz, closeSheet, confirmDialog, getAura, getHapticStrength, getHaptics, getTheme, h, hapticsStatus, icon, openSheet, setAura, setHapticStrength, setHaptics, setTheme, syncDisabled, textDialog, toast } from "./core.js";
 import { api, unpairThisPhone } from "./conn.js";
 
 const root = $("#screen-settings");
-const THEMES = [["dark", "Dark"], ["light", "Light"], ["system", "System"]];
+const THEMES = [["dark", "Dark"], ["light", "Light"], ["system", "System"], ["aura", "Aura"], ["techno", "Techno"]];
 const STATUS = { online: "Connected", connecting: "Connecting…", offline: "Reconnecting…" };
 
 let loadingDevices = false;
@@ -182,9 +182,46 @@ async function unpair() {
 }
 
 /* ---------- screen rendering ---------- */
+function auraCard() {
+  const aura = getAura();
+  const toggle = () => {
+    const on = !getAura();
+    setAura(on);
+    buzz(on ? "aura" : "tap");
+    toast(on ? "Aura mode on" : "Aura mode off", on ? "success" : "info");
+  };
+  return h("div", { class: "card aura-card" + (aura ? " is-on" : "") },
+    h("span", { class: "aura-orb", "aria-hidden": "true" }, icon("spark")),
+    h("div", { class: "aura-copy" },
+      h("strong", {}, "Aura mode"),
+      h("span", { class: "muted" }, "A live aurora interface that reacts to laptop load and playback. It runs only on this phone.")),
+    h("button", { class: "aura-switch", type: "button", role: "switch", "aria-checked": String(aura),
+      "aria-label": "Aura mode", onclick: toggle },
+      h("span", { class: "aura-knob", "aria-hidden": "true" })));
+}
+
+function previewHaptics() {
+  const support = hapticsStatus();
+  if (!getHaptics()) { toast("Turn haptics on first", "info"); return; }
+  if (support === "app-update") { toast("The installed Android app needs the next build for vibration", "error"); return; }
+  if (support === "none") { toast("This browser cannot vibrate", "error"); return; }
+  buzz("tap");
+  toast("Haptic preview sent", "info");
+}
+
 function render() {
   if (!root) return;
   const theme = getTheme();
+  const themeValue = getAura() ? "aura" : theme;
+  const haptics = getHaptics();
+  const strength = getHapticStrength();
+  const support = hapticsStatus();
+  const hapticsReady = document.documentElement.dataset.hapticsBound === "1";
+  const hapticsNote = !hapticsReady ? "Tap feedback did not start. Reload the page once."
+    : support === "native" ? "Using the Android app's native haptics."
+    : support === "app-update" ? "This installed Android app needs the next build before vibration works."
+    : support === "web" ? "Using this browser's vibration API. If nothing happens, check the phone's vibration settings."
+    : "This browser does not expose a vibration API.";
   const myDevice = (S.devices || []).find((d) => d.id === S.meId) || S.you;
   const myName = myDevice ? myDevice.name : (S.you ? S.you.name : "—");
   const myCaps = myDevice && myDevice.caps ? myDevice.caps.join(", ") : (S.you && S.you.caps ? S.you.caps.join(", ") : "deck");
@@ -235,10 +272,28 @@ function render() {
     // Card 3: Appearance
     h("section", {},
       h("div", { class: "sec" }, h("h2", {}, "Appearance")),
-      h("div", { class: "card row" },
-        h("span", {}, "Theme"),
+      h("div", { class: "card row theme-row" },
+        h("span", { class: "row-label" }, "Theme"),
         h("div", { class: "seg", role: "group", "aria-label": "Theme" },
-          THEMES.map(([v, t]) => h("button", { "aria-pressed": v === theme, onclick: () => setTheme(v) }, t))))),
+          THEMES.map(([v, t]) => h("button", {
+            "aria-pressed": v === themeValue,
+            onclick: () => (v === "aura" ? setAura(true) : setTheme(v)),
+          }, t)))),
+      h("div", { class: "card haptics-card" },
+        h("div", { class: "row" },
+          h("span", { class: "row-label" }, "Haptics"),
+          h("div", { class: "row-wrap" },
+            h("button", { class: "btn small", "data-no-haptic": true, onclick: previewHaptics }, "Preview"),
+            h("div", { class: "seg", role: "group", "aria-label": "Haptics" },
+              h("button", { "aria-pressed": haptics, onclick: () => { setHaptics(true); buzz("tap"); } }, "On"),
+              h("button", { "aria-pressed": !haptics, onclick: () => setHaptics(false) }, "Off")))),
+        h("div", { class: "row" },
+          h("span", { class: "row-label" }, "Strength"),
+          h("div", { class: "seg", role: "group", "aria-label": "Haptic strength" },
+            [["light", "Light"], ["normal", "Normal"], ["strong", "Strong"]].map(([value, label]) =>
+              h("button", { "aria-pressed": strength === value, onclick: () => { setHapticStrength(value); buzz("tap"); } }, label)))),
+        h("span", { class: "muted haptics-note" }, hapticsNote)),
+      auraCard()),
 
     // Card 4: Connection & System
     h("section", {},
@@ -260,6 +315,7 @@ export function initSettings() {
   bus.on("ready", () => { render(); loadDevices(); });
   bus.on("conn", () => { render(); if (S.conn === "online") loadDevices(); });
   bus.on("theme", render);
+  bus.on("haptics", render);
   bus.on("unpaired", () => { S.devices = null; render(); });
   bus.on("devices_loaded", render);
   bus.on("screen", (screen) => { if (screen === "settings") loadDevices(); });

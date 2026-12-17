@@ -1,6 +1,8 @@
 /* PhoneDeck dashboard: navigation, connection chrome, and start-up. */
-import { $, $$, S, ago, applyTheme, bus, closeDialog, closeSheet, h, icon, initSheets, syncDisabled, toast } from "./core.js";
+import { $, $$, S, ago, applyTheme, bus, closeDialog, closeSheet, h, icon, initHaptics, initSheets, syncDisabled, toast } from "./core.js";
 import * as conn from "./conn.js";
+import { initAura } from "./aura.js";
+import { initTechno } from "./techno.js";
 import { initDashboard } from "./dashboard.js";
 import { initDeck } from "./deck.js";
 import { initApps } from "./apps.js";
@@ -10,6 +12,7 @@ import { initTools } from "./tools.js";
 const SCREENS = ["dashboard", "deck", "apps", "tools", "settings"];
 const ALIASES = { home: "dashboard", controls: "deck", devices: "settings" };
 const CHIP = { online: "Connected", connecting: "Connecting…", offline: "Reconnecting…" };
+const SCREEN_LABELS = { dashboard: "Dashboard", deck: "Deck", apps: "Apps", tools: "Tools", settings: "Settings" };
 
 /* ---------- navigation: the URL hash is the screen, so Android's back button works ---------- */
 const fromHash = () => {
@@ -19,6 +22,7 @@ const fromHash = () => {
 };
 
 function show(name) {
+  const previous = S.screen;
   S.screen = name;
   for (const s of SCREENS) {
     const el = $("#screen-" + s);
@@ -29,6 +33,9 @@ function show(name) {
   }
   const screensEl = $("#screens");
   if (screensEl) screensEl.scrollTop = 0;
+  // The nav button keeps focus, so announce the screen change instead of moving focus.
+  const status = $("#screen-status");
+  if (status && previous !== name) status.textContent = `${SCREEN_LABELS[name] || name} screen`;
   bus.emit("screen", name);
 }
 
@@ -43,6 +50,17 @@ function bannerText() {
   if (S.conn === "connecting") return S.connMsg || "Connecting to your laptop…";
   const secs = Math.max(0, Math.ceil((S.retryAt - Date.now()) / 1000));
   return `${S.connMsg} ${secs ? `Retrying in ${secs} s…` : "Retrying…"}`;
+}
+
+function updateSyncLabels() {
+  const stale = S.conn !== "online" || !S.lastSync || Date.now() - S.lastSync > 15000;
+  for (const el of $$("[data-sync]")) {
+    el.textContent = S.lastSync ? ago(S.lastSync) : "waiting…";
+    el.classList.toggle("stale", stale);
+  }
+  for (const el of $$("[data-seen]")) {
+    el.textContent = el.dataset.seen ? ago(Number(el.dataset.seen) * 1000) : "a while ago";
+  }
 }
 
 function updateChrome() {
@@ -67,14 +85,14 @@ function updateChrome() {
       );
     }
   }
+  updateSyncLabels();
   syncDisabled();
 }
 bus.on("conn", updateChrome);
 
 /* once a second: relative times and the retry countdown. No network involved. */
 setInterval(() => {
-  for (const el of $$("[data-sync]")) el.textContent = S.lastSync ? ago(S.lastSync) : "waiting…";
-  for (const el of $$("[data-seen]")) el.textContent = el.dataset.seen ? ago(Number(el.dataset.seen) * 1000) : "a while ago";
+  updateSyncLabels();
   const text = $("#banner-text");
   if (text && S.conn !== "online") text.textContent = bannerText();
 }, 1000);
@@ -135,6 +153,9 @@ if (typeof window.PhoneDeckNative !== "undefined") document.documentElement.clas
 
 applyTheme();
 initSheets();
+initHaptics();
+initAura();
+initTechno();
 for (const init of [initDashboard, initDeck, initApps, initTools, initSettings]) init();
 updateChrome();
 if (conn.token()) startApp(); else showPair();

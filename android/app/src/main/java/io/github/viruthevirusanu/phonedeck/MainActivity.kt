@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -379,6 +380,27 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun clearToken() {
             if (currentHostKey.isNotEmpty()) tokens.clear(currentHostKey)
+        }
+
+        /** Native haptics keep touch feedback working even when WebView vibration is disabled. */
+        @JavascriptInterface
+        fun haptic(kind: String) {
+            b.webview.post {
+                val feedback = when (kind) {
+                    "success", "aura", "test" ->
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.CONFIRM
+                        else HapticFeedbackConstants.LONG_PRESS
+                    "error" ->
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT
+                        else HapticFeedbackConstants.LONG_PRESS
+                    else -> HapticFeedbackConstants.VIRTUAL_KEY
+                }
+                b.webview.performHapticFeedback(feedback)
+                if (kind == "aura" || kind == "test") {
+                    // Aura gets a small second pulse, matching its web vibration pattern.
+                    b.webview.postDelayed({ b.webview.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }, 80)
+                }
+            }
         }
     }
 

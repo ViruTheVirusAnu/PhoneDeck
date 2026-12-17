@@ -59,6 +59,16 @@ class AndroidShellTests(unittest.TestCase):
         self.assertIn("NATIVE.setToken", self.conn_js)
         self.assertIn("NATIVE.clearToken()", self.conn_js)
 
+    def test_haptics_have_permission_and_a_native_bridge(self):
+        self.assertIn("android.permission.VIBRATE", self.manifest)
+        self.assertIn("fun haptic(", self.activity)
+        self.assertIn("performHapticFeedback", self.activity)
+        self.assertIn("HapticFeedbackConstants", self.activity)
+
+        core_js = (REPO_ROOT / "phonedeck" / "web" / "js" / "core.js").read_text(encoding="utf-8")
+        self.assertIn("window.PhoneDeckNative", core_js)
+        self.assertIn("bridge.haptic(kind)", core_js)
+
     def test_r8_keeps_the_javascript_bridge(self):
         proguard = (ANDROID / "app" / "proguard-rules.pro").read_text(encoding="utf-8")
         self.assertIn("isMinifyEnabled = true", self.gradle)

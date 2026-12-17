@@ -3,6 +3,7 @@
 import { $, S, bus, buzz, closeSheet, confirmDialog, h, icon, openSheet, skeleton, syncDisabled, toast } from "./core.js";
 import { api, perform } from "./conn.js";
 import { iconChip } from "./widgets.js";
+import { createIconUpload } from "./icon-upload.js";
 
 const root = $("#screen-apps");
 const EMOJIS = ["🦊", "💻", "⌨️", "📁", "🎮", "💬", "🎧", "🚀", "🌐", "📝", "🎬", "🎨", "⚙️", "🔒", "🔔", "⭐", "📸", "🎙️", "💤", "🔢"];
@@ -506,6 +507,9 @@ function openAppEditor(existing, prefill) {
     value: base ? (base.icon_ref || "") : "",
     placeholder: "e.g. firefox or /path/to/icon.png",
   });
+  const iconUpload = createIconUpload({
+    refInput: iconRefInput, initialUrl: base ? (base.icon_url || "") : "", idPrefix: "app-icon-upload",
+  });
 
   const argvInput = h("input", {
     type: "text", id: "app-argv",
@@ -588,7 +592,8 @@ function openAppEditor(existing, prefill) {
     h("div", { class: "field" },
       h("label", { for: "app-icon-ref" }, "Real icon (optional)"),
       iconRefInput,
-      h("p", { class: "helper-text" }, "Theme icon name (e.g. firefox) or an absolute image path. Leave blank to use the app ID's system icon when available.")),
+      iconUpload.el,
+      h("p", { class: "helper-text" }, "Theme icon name (e.g. firefox), an absolute image path, or an icon uploaded from this phone. Leave blank to use the app ID's system icon when available.")),
     h("div", { class: "field" },
       h("label", { for: "app-argv" }, "Executable arguments"),
       argvInput,

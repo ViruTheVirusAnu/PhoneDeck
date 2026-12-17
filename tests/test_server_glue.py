@@ -44,6 +44,11 @@ except ImportError:                                  # sandbox without FastAPI: 
         def __init__(self, content, status_code=200):
             self.status_code, self.body = status_code, json.dumps(content).encode()
 
+    class Response:
+        def __init__(self, content=b"", media_type=None, headers=None, status_code=200):
+            self.body, self.media_type, self.headers = content, media_type, headers or {}
+            self.status_code = status_code
+
     class StaticFiles:
         def __init__(self, *a, **k):
             pass
@@ -56,7 +61,7 @@ except ImportError:                                  # sandbox without FastAPI: 
             self.path, self.media_type, self.headers = path, media_type, headers or {}
 
     responses, static = types.ModuleType("fastapi.responses"), types.ModuleType("fastapi.staticfiles")
-    responses.JSONResponse, responses.FileResponse = JSONResponse, FileResponse
+    responses.JSONResponse, responses.FileResponse, responses.Response = JSONResponse, FileResponse, Response
     static.StaticFiles = StaticFiles
     sys.modules.update({"fastapi": mod, "fastapi.responses": responses, "fastapi.staticfiles": static})
 
@@ -89,6 +94,13 @@ class FakeRequest:
         if self._body is None:
             raise ValueError("no body")
         return self._body
+
+    async def body(self):
+        if isinstance(self._body, (bytes, bytearray)):
+            return bytes(self._body)
+        if self._body is None:
+            return b""
+        return json.dumps(self._body).encode("utf-8")
 
 
 class FakeStarletteWS:

@@ -311,6 +311,8 @@ class Session:
             clean = self.s.registry.validate(action, cfg)
         except ValueError as e:
             raise ActionError(str(e), "bad_request")
+        if clean.get("type") == "widget":
+            raise ActionError("Widget keys only show live information", "bad_request")
         if not self.s.auth.has_device(self.device_id):
             raise ActionError("This phone is no longer paired", "revoked")
         if self._needs_confirmation(clean, cfg) and (msg or {}).get("confirmed") is not True:

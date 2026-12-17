@@ -1,13 +1,15 @@
 /* Party mode: the phone becomes a full-screen light show driven by the laptop's real audio.
    The laptop records the monitor of its default output and streams 8 band levels over the existing
    session socket; nothing here needs a microphone permission on the phone. */
-import { S, bus, buzz, h, icon, toast } from "./core.js";
+import { S, bus, buzz, getHaptics, h, icon, safeArtUrl, syncModalInert, toast } from "./core.js";
 import { send } from "./conn.js";
+import { createBeatDetector } from "./beat.js";
 
 const BAND_COUNT = 8;
 const BARS = 32;
 
-let overlay = null, canvas = null, ctx = null;
+const BEAT_KEY = "phonedeck.party.beat";
+let overlay = null, canvas = null, ctx = null, artEl = null;
 let raf = 0, lastFrame = 0, hue = 210;
 let targets = new Array(BAND_COUNT).fill(0);
 let display = new Array(BAND_COUNT).fill(0);
@@ -16,10 +18,28 @@ let mode = "bars";
 let status = "waiting";
 let reason = "";
 let off = [];
+let restoreFocus = null;
+let artUrl = "";
 let W = 0, H = 0, dpr = 1;
+const beatDetector = createBeatDetector();
 
 const hintEl = () => overlay && overlay.querySelector("[data-party-hint]");
 const nowEl = () => overlay && overlay.querySelector("[data-party-now]");
+const beatEl = () => overlay && overlay.querySelector("[data-party-beat]");
+
+function getBeatHaptics() {
+  try { return localStorage.getItem(BEAT_KEY) !== "0"; } catch { return true; }
+}
+function setBeatHaptics(on) {
+  try { localStorage.setItem(BEAT_KEY, on ? "1" : "0"); } catch { /* storage blocked: this show only */ }
+}
+function paintBeatToggle() {
+  const btn = beatEl();
+  if (!btn) return;
+  const on = getBeatHaptics();
+  btn.setAttribute("aria-pressed", String(on));
+  btn.textContent = on ? "Beat haptics on" : "Beat haptics off";
+}
 
 function applyStatus() {
   if (!overlay) return;
@@ -49,14 +69,27 @@ function onLevels(m) {
     status = "unavailable";
     reason = m.reason || "Audio capture is unavailable on the laptop";
     targets = new Array(BAND_COUNT).fill(0);
+    beatDetector.reset();
   } else {
     reason = "";
     const bands = Array.isArray(m.bands) ? m.bands : [];
     for (let i = 0; i < BAND_COUNT; i++) targets[i] = Math.max(0, Math.min(1, Number(bands[i]) || 0));
     if (targets.some((v) => v > 0.04)) status = "live";
     else if (status === "live" || status === "silent") status = "silent";
+    const bass = (targets[0] + targets[1] + targets[2]) / 3;
+    if (beatDetector.push(bass, performance.now()) && getBeatHaptics() && getHaptics()) buzz("beat");
   }
   applyStatus();
+}
+
+function updateArt() {
+  if (!artEl) return;
+  const next = safeArtUrl((S.np || {}).art);
+  if (next === artUrl) return;
+  artUrl = next;
+  artEl.style.backgroundImage = next ? `url(${JSON.stringify(next)})` : "";
+  artEl.classList.toggle("has-art", Boolean(next));
+  artEl.dataset.src = next;
 }
 
 function updateNow() {
@@ -64,6 +97,7 @@ function updateNow() {
   if (!el) return;
   const np = S.np || {};
   el.textContent = np.title ? (np.artist ? `${np.title} — ${np.artist}` : np.title) : "";
+  updateArt();
 }
 
 function resize() {
@@ -159,9 +193,10 @@ function draw(t) {
   const high = (display[6] + display[7]) / 2;
   const rms = display.reduce((a, b) => a + b, 0) / BAND_COUNT;
 
-  ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "#05060a";
-  ctx.fillRect(0, 0, W, H);
+  ctx.clearRect(0, 0, W, H);          // the .party base and optional art show through
+  if (overlay && artEl && artEl.classList.contains("has-art")) {
+    overlay.style.setProperty("--beat", bass.toFixed(3));
+  }
 
   const glowR = maxR * (1.2 + bass * 0.55);
   const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowR);
@@ -197,6 +232,15 @@ function frame(ts) {
 
 /* ---------- open / close ---------- */
 
+function trapFocus(e) {
+  if (e.key !== "Tab" || !overlay) return;
+  const items = [...overlay.querySelectorAll("button:not([disabled])")];
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+}
+
 function onConn() {
   if (!overlay) return;
   if (S.conn === "online") {
@@ -212,6 +256,8 @@ export function openParty() {
   if (overlay) return;
   if (S.conn !== "online") { toast("Connect to your laptop first", "error"); return; }
   buzz();
+  restoreFocus = document.activeElement instanceof HTMLElement && document.activeElement !== document.body
+    ? document.activeElement : null;
 
   const closeBtn = h("button", { class: "party-close", "aria-label": "Exit party mode",
     onclick: (e) => { e.stopPropagation(); closeParty(); } }, "×");
@@ -219,20 +265,30 @@ export function openParty() {
     onclick: (e) => { e.stopPropagation(); setMode("bars"); } }, "Bars");
   const glowBtn = h("button", { class: "party-mode", "data-mode": "glow", "aria-pressed": "false",
     onclick: (e) => { e.stopPropagation(); setMode("glow"); } }, "Glow");
+  const beatBtn = h("button", { class: "party-beat", type: "button", "data-party-beat": "",
+    "aria-pressed": "false", onclick: (e) => {
+      e.stopPropagation();
+      setBeatHaptics(!getBeatHaptics());
+      paintBeatToggle();
+    } }, "Beat haptics on");
 
+  artEl = h("div", { class: "party-art", "data-party-art": "", "aria-hidden": "true" });
   canvas = h("canvas", { class: "party-canvas", "aria-hidden": "true" });
-  overlay = h("div", { class: "party", id: "party", role: "dialog", "aria-label": "Party mode",
-    "data-state": "waiting", onclick: () => closeParty() },
-    canvas,
+  overlay = h("div", { class: "party", id: "party", role: "dialog", "aria-modal": "true",
+    "aria-label": "Party mode", "data-state": "waiting", onclick: () => closeParty(), onkeydown: trapFocus },
+    artEl, canvas,
     h("div", { class: "party-top", onclick: (e) => e.stopPropagation() },
       h("div", { class: "party-title" }, icon("party"), h("span", {}, "Party mode")),
       closeBtn),
     h("div", { class: "party-now", "data-party-now": "", onclick: (e) => e.stopPropagation() }),
     h("div", { class: "party-hint", "data-party-hint": "" }, "Waiting for the laptop's audio…"),
-    h("div", { class: "party-modes", onclick: (e) => e.stopPropagation() }, barsBtn, glowBtn));
+    h("div", { class: "party-controls", onclick: (e) => e.stopPropagation() },
+      h("div", { class: "party-modes", role: "group", "aria-label": "Visual style" }, barsBtn, glowBtn),
+      beatBtn));
 
   document.body.append(overlay);
   document.body.classList.add("party-open");
+  syncModalInert();
   ctx = canvas.getContext("2d");
   resize();
   status = "waiting";
@@ -240,7 +296,10 @@ export function openParty() {
   targets = new Array(BAND_COUNT).fill(0);
   display = new Array(BAND_COUNT).fill(0);
   lastLevel = 0;
+  artUrl = "";
+  beatDetector.reset();
   setMode("bars");
+  paintBeatToggle();
   updateNow();
   applyStatus();
 
@@ -269,7 +328,16 @@ export function closeParty() {
   overlay = null;
   canvas = null;
   ctx = null;
+  artEl = null;
+  artUrl = "";
+  beatDetector.reset();
   document.body.classList.remove("party-open");
+  syncModalInert();
+  const target = restoreFocus;
+  restoreFocus = null;
+  if (target && target.isConnected && !target.closest("[hidden]") && !target.closest("[inert]")) {
+    target.focus({ preventScroll: true });
+  }
   S.levels = null;
 }
 

@@ -12,6 +12,7 @@ from .errors import ActionError
 
 MEDIA_VALUES = {"play-pause", "next", "previous", "stop"}
 VOLUME_VALUES = {"up", "down", "mute"}
+WIDGET_VALUES = {"clock", "date", "cpu", "volume", "now_playing"}
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -210,6 +211,8 @@ REGISTRY = ActionRegistry()
 REGISTRY.register(ActionType("media", _value_in("media", MEDIA_VALUES)))
 REGISTRY.register(ActionType("volume", _value_in("volume", VOLUME_VALUES)))
 REGISTRY.register(ActionType("volume_set", _volume_set, button_ok=False))  # slider only
+# Display-only keys: the phone paints live data and never sends them to the laptop.
+REGISTRY.register(ActionType("widget", _value_in("widget", WIDGET_VALUES), macro_ok=False))
 REGISTRY.register(ActionType("app", _app_validator))
 REGISTRY.register(ActionType("command", _command_validator))
 REGISTRY.register(ActionType("sound", _sound_validator))

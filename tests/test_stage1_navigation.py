@@ -32,6 +32,12 @@ class TestStage1Navigation(unittest.TestCase):
         self.deck_js = (WEB_DIR / "js" / "deck.js").read_text(encoding="utf-8")
         self.settings_js = (WEB_DIR / "js" / "settings.js").read_text(encoding="utf-8")
         self.apps_js = (WEB_DIR / "js" / "apps.js").read_text(encoding="utf-8")
+        self.aura_js = (WEB_DIR / "js" / "aura.js").read_text(encoding="utf-8")
+        self.techno_js = (WEB_DIR / "js" / "techno.js").read_text(encoding="utf-8")
+        self.party_js = (WEB_DIR / "js" / "party.js").read_text(encoding="utf-8")
+        self.beat_js = (WEB_DIR / "js" / "beat.js").read_text(encoding="utf-8")
+        self.icon_upload_js = (WEB_DIR / "js" / "icon-upload.js").read_text(encoding="utf-8")
+        self.widgets_js = (WEB_DIR / "js" / "widgets.js").read_text(encoding="utf-8")
 
     def test_index_html_contains_five_tabs_and_dual_modals(self):
         # 1. Check the five nav buttons
@@ -54,7 +60,8 @@ class TestStage1Navigation(unittest.TestCase):
 
     def test_js_modules_exist_and_export_required_initializers(self):
         # Verify files exist
-        for filename in ["dashboard.js", "deck.js", "settings.js", "apps.js", "tools.js", "audio.js", "core.js", "main.js"]:
+        for filename in ["dashboard.js", "deck.js", "settings.js", "apps.js", "tools.js", "audio.js", "aura.js", "core.js", "main.js",
+                         "party.js", "beat.js", "icon-upload.js"]:
             path = WEB_DIR / "js" / filename
             self.assertTrue(path.exists(), f"{filename} does not exist")
 
@@ -80,6 +87,34 @@ class TestStage1Navigation(unittest.TestCase):
         devices_js = (WEB_DIR / "js" / "devices.js").read_text(encoding="utf-8")
         self.assertIn("initSettings as initDevices", devices_js)
 
+    def test_dashboard_uses_responsive_bento_layout_and_component_tokens(self):
+        # Header hierarchy, status pill, and party dialog affordance stay in the dashboard module.
+        self.assertIn('class: "screen-head dash-head"', self.dashboard_js)
+        self.assertIn('class: "dash-kicker"', self.dashboard_js)
+        self.assertIn('"aria-haspopup": "dialog"', self.dashboard_js)
+        self.assertIn('classList.add("dash-quick", cls)', self.dashboard_js)
+        self.assertIn('"dash-quick-deck"', self.dashboard_js)
+        self.assertIn('"dash-quick-apps"', self.dashboard_js)
+        # Component tokens sit on top of the existing semantic palette, not a replacement.
+        for token in ("--space-1:", "--space-section:", "--dash-gap:", "--dash-hero-glow:",
+                      "--dash-hover-border:", "--dash-gap: var(--space-section)"):
+            self.assertIn(token, self.style_css)
+        # Dashboard grid works on a phone, then expands into a 12-column bento on tablets/desktops.
+        self.assertIn("#screen-dashboard { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--dash-gap);", self.style_css)
+        self.assertIn("@media (min-width: 760px) and (min-height: 600px)", self.style_css)
+        self.assertIn("#screen-dashboard > .hero { grid-column: span 6; }", self.style_css)
+        self.assertIn("#screen-dashboard > .party-card { grid-column: span 6; height: 100%; }", self.style_css)
+        self.assertIn("#screen-dashboard > .dash-quick { grid-column: span 6; }", self.style_css)
+        self.assertIn("@media (min-width: 1024px) and (min-height: 600px)", self.style_css)
+        self.assertIn("#screen-dashboard > .hero { grid-column: span 7; }", self.style_css)
+        self.assertIn("#screen-dashboard > .party-card { grid-column: span 5; }", self.style_css)
+        # Hover polish is desktop-only and theme-safe, and Techno keeps its square pills.
+        self.assertIn("@media (hover: hover)", self.style_css)
+        self.assertIn(':root[data-theme="techno"] .hero-sub { border-radius: 0; }', self.style_css)
+        # The dashboard remains inert-safe and phone-side only; no network or shell calls were added.
+        self.assertNotIn("fetch(", self.dashboard_js)
+        self.assertNotIn("api(", self.dashboard_js)
+
     def test_main_js_routing_and_backward_compatibility_aliases(self):
         # Verify SCREENS definition
         self.assertIn('const SCREENS = ["dashboard", "deck", "apps", "tools", "settings"]', self.main_js)
@@ -94,6 +129,69 @@ class TestStage1Navigation(unittest.TestCase):
         self.assertIn("initDeck", self.main_js)
         self.assertIn("initApps", self.main_js)
         self.assertIn("initSettings", self.main_js)
+        self.assertIn("initAura", self.main_js)
+
+    def test_aura_mode_is_a_phone_side_skin(self):
+        # The canvas and header switch exist, and the theme has its own token block.
+        self.assertIn('id="aura-sky"', self.index_html)
+        self.assertIn('id="aura-toggle"', self.index_html)
+        self.assertIn('data-theme="aura"', self.style_css)
+        self.assertIn(".aura-sky", self.style_css)
+        # The choice is stored locally and exposed through core helpers.
+        self.assertIn("AURA_KEY", self.core_js)
+        self.assertIn("export function getAura", self.core_js)
+        self.assertIn("export function setAura", self.core_js)
+        # Aura is a first-class fourth theme choice, not only a hidden card.
+        self.assertIn('["aura", "Aura"]', self.settings_js)
+        # It animates on the phone, respects reduced motion, and never calls the laptop.
+        self.assertIn("export function initAura", self.aura_js)
+        self.assertIn("requestAnimationFrame", self.aura_js)
+        self.assertIn("prefers-reduced-motion", self.aura_js)
+        self.assertNotIn("perform(", self.aura_js)
+        self.assertNotIn("WebSocket", self.aura_js)
+        self.assertNotIn("conn.js", self.aura_js)
+
+    def test_techno_mode_is_a_full_phone_side_skin(self):
+        # A dedicated wireframe canvas and ignition overlay are part of the shell.
+        self.assertIn('id="techno-grid"', self.index_html)
+        self.assertIn('id="techno-boot"', self.index_html)
+        self.assertIn("SYSTEM ONLINE", self.index_html)
+        self.assertIn('data-theme="techno"', self.style_css)
+        self.assertIn(".techno-grid", self.style_css)
+        # Techno is a first-class fifth theme choice.
+        self.assertIn('["techno", "Techno"]', self.settings_js)
+        self.assertIn("initTechno", self.main_js)
+        # It renders on the phone only and respects reduced motion.
+        self.assertIn("export function initTechno", self.techno_js)
+        self.assertIn("requestAnimationFrame", self.techno_js)
+        self.assertIn("prefers-reduced-motion", self.techno_js)
+        self.assertNotIn("perform(", self.techno_js)
+        self.assertNotIn("WebSocket", self.techno_js)
+        self.assertNotIn("conn.js", self.techno_js)
+        # Choosing Techno leaves Aura, and the meta theme colour follows the skin.
+        self.assertIn('effective === "techno"', self.core_js)
+        # Layout guards: mono telemetry fits two columns, and five theme choices get their own row.
+        self.assertIn("repeat(2, minmax(0, 1fr))", self.style_css)
+        self.assertIn(".theme-row", self.style_css)
+        self.assertIn(".card.row", self.style_css)
+        # The themed page chips keep the accent fill instead of being flattened by the panel rule.
+        self.assertIn('data-theme="techno"] .chips button[aria-pressed="true"]', self.style_css)
+
+    def test_haptics_are_wired_with_an_off_switch(self):
+        # One haptic helper drives browser vibration and the native Android bridge.
+        self.assertIn("HAPTICS_KEY", self.core_js)
+        self.assertIn("export function getHaptics", self.core_js)
+        self.assertIn("export function setHaptics", self.core_js)
+        self.assertIn("export function initHaptics", self.core_js)
+        self.assertIn("export function hapticsStatus", self.core_js)
+        self.assertIn("window.PhoneDeckNative", self.core_js)
+        self.assertIn("initHaptics", self.main_js)
+        self.assertIn('"aria-label": "Haptics"', self.settings_js)
+        self.assertIn('"aria-label": "Haptic strength"', self.settings_js)
+        self.assertIn("export function getHapticStrength", self.core_js)
+        self.assertIn("export function setHapticStrength", self.core_js)
+        self.assertIn("setHaptics(false)", self.settings_js)
+        self.assertIn("Haptic preview sent", self.settings_js)
 
     def test_css_modal_stacking_and_touch_targets(self):
         # Dialog scrim z-index 30, dialog modal z-index 31, toast z-index 40
@@ -107,6 +205,55 @@ class TestStage1Navigation(unittest.TestCase):
         min_height = int(match.group(1))
         self.assertGreaterEqual(min_height, 48)
 
+    def test_accessibility_live_regions_modal_inertness_and_touch_targets(self):
+        # Status chip, screen changes, and toast errors are announced to assistive tech.
+        self.assertIn(
+            'id="screen-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"',
+            self.index_html)
+        self.assertIn(
+            'id="chip" class="chip" data-state="connecting" role="status" aria-live="polite" aria-atomic="true"',
+            self.index_html)
+        self.assertIn('$("#screen-status")', self.main_js)
+        self.assertIn("status.textContent = `${SCREEN_LABELS[name] || name} screen`", self.main_js)
+        self.assertIn('el.setAttribute("role", kind === "error" ? "alert" : "status")', self.core_js)
+        self.assertIn('el.setAttribute("aria-live", kind === "error" ? "assertive" : "polite")', self.core_js)
+
+        # Sheets, dialogs, and Party mode make the app inert and restore focus on close.
+        self.assertIn("export function syncModalInert()", self.core_js)
+        self.assertIn("el.inert = modalOpen", self.core_js)
+        self.assertGreaterEqual(self.core_js.count("syncModalInert();"), 4)
+        self.assertIn('"aria-modal": "true"', self.party_js)
+        self.assertIn('document.body.classList.add("party-open");\n  syncModalInert();', self.party_js)
+        self.assertIn("restoreFocus", self.party_js)
+        self.assertIn("target.focus({ preventScroll: true })", self.party_js)
+        self.assertIn('onkeydown: trapFocus', self.party_js)
+
+        # Stale sync labels and keyboard focus on text fields stay visible.
+        self.assertIn("[data-sync].stale", self.style_css)
+        for selector in (
+            ".search-input:focus-visible",
+            ".clipboard-input:focus-visible",
+            ".deck-profile-text:focus-visible",
+        ):
+            self.assertIn(selector, self.style_css)
+        self.assertNotIn(".search-input:focus { border-color: var(--accent); outline: none; }", self.style_css)
+        self.assertNotIn(".clipboard-input:focus { border-color: var(--accent); outline: none; }", self.style_css)
+        self.assertNotIn(".deck-profile-text:focus { border-color: var(--accent); outline: none; }", self.style_css)
+
+        # Coarse-pointer targets stay >= 44px even after theme overrides.
+        coarse = self.style_css.rsplit("@media (pointer: coarse)", 1)[1]
+        for rule in (
+            ".audio-out { min-height: 44px; }",
+            ".strip-btn { width: 44px; height: 44px; }",
+            ".link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; }",
+            '.aura-switch,\n  :root[data-theme="techno"] .aura-switch { min-height: 44px; height: 44px; }',
+            "body.deck-focus .page-rail button { min-height: 44px; }",
+            ".seg button { min-width: 44px; }",
+            ".page-rail button,",
+            ".deck-actions .btn.icon-only { width: 44px; min-width: 44px; }",
+        ):
+            self.assertIn(rule, coarse)
+
     def test_multi_action_button_editor_is_wired(self):
         self.assertIn('["macro", "Multi-action sequence"]', self.deck_js)
         self.assertIn("macro-builder", self.deck_js)
@@ -116,6 +263,47 @@ class TestStage1Navigation(unittest.TestCase):
         widgets_js = (WEB_DIR / "js" / "widgets.js").read_text(encoding="utf-8")
         self.assertIn("function actionText", widgets_js)
         self.assertIn("Multi-action", widgets_js)
+
+    def test_party_art_beat_haptics_and_phone_icon_upload_are_wired(self):
+        # Album art is opaque and same-origin; the shared sanitizer is the only art URL gate.
+        self.assertIn("export function safeArtUrl", self.core_js)
+        self.assertIn("ART_PATH_RE = /^\\/api\\/art\\/[0-9a-f]{24}$/;", self.core_js)
+        self.assertIn("kind === \"beat\" ? strength.beat", self.core_js)
+        self.assertIn('buzz("beat")', self.party_js)
+        self.assertIn('import { createBeatDetector } from "./beat.js";', self.party_js)
+        self.assertIn('const BEAT_KEY = "phonedeck.party.beat";', self.party_js)
+        self.assertIn('"data-party-art"', self.party_js)
+        self.assertIn('"data-party-beat"', self.party_js)
+        self.assertIn("safeArtUrl((S.np || {}).art)", self.party_js)
+        self.assertIn("export function createBeatDetector", self.beat_js)
+        self.assertIn("cooldownMs", self.beat_js)
+        self.assertIn("lastBeatAt", self.beat_js)
+        self.assertIn("safeArtUrl", self.widgets_js)
+        self.assertNotIn("safeUrl(", self.widgets_js)
+        self.assertIn("safeArtUrl(np.art)", self.widgets_js)
+
+        # The phone crops and uploads a small PNG; only an opaque custom ref reaches the config.
+        self.assertIn("export function createIconUpload", self.icon_upload_js)
+        self.assertIn('fetch("/api/icons"', self.icon_upload_js)
+        self.assertIn("REF_RE = /^custom:[0-9a-f]{24}$/;", self.icon_upload_js)
+        self.assertIn("URL_RE = /^\\/api\\/icons\\/[0-9a-f]{24}$/;", self.icon_upload_js)
+        self.assertIn("EXPORT_SIZE = 256", self.icon_upload_js)
+        self.assertIn("toBlob(resolve, \"image/png\")", self.icon_upload_js)
+        self.assertIn('"Content-Type": "image/png"', self.icon_upload_js)
+        self.assertIn("decodeSource", self.icon_upload_js)
+        self.assertIn("createImageBitmap", self.icon_upload_js)
+        self.assertIn("readAsDataURL", self.icon_upload_js)
+        self.assertNotIn("createObjectURL", self.icon_upload_js)
+        self.assertIn("createIconUpload({ refInput: iconRef", self.deck_js)
+        self.assertIn("iconUpload.el", self.deck_js)
+        self.assertIn("createIconUpload({", self.apps_js)
+        self.assertIn("iconUpload.el", self.apps_js)
+
+        # The crop and party layers keep their own styling and touch targets.
+        for selector in (".icon-upload", ".icon-crop canvas", ".party-art", ".party-beat",
+                         ".party-controls", ".party-art { transform: none !important; }"):
+            self.assertIn(selector, self.style_css)
+        self.assertIn(".icon-upload .btn,\n  .icon-crop .btn { min-height: 44px; }", self.style_css)
 
     def test_config_schema_remains_unmodified(self):
         # Invariant 5: No Config Schema Increment (schema version 2)

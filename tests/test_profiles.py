@@ -63,6 +63,24 @@ class PageTriggerTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             cfgmod.validate_layout(layout, self.cfg)
 
+    def test_widget_keys_are_validated_inside_a_layout(self):
+        layout = {
+            "pages": [{"id": "main", "name": "Main"}],
+            "buttons": [
+                {"id": "b_clock", "page": "main", "label": "Clock", "icon": "🕒", "color": "#4de2ff",
+                 "action": {"type": "widget", "value": "clock"}},
+                {"id": "b_cpu", "page": "main", "label": "CPU", "icon": "📊", "color": "#8a7dff",
+                 "action": {"type": "widget", "value": "cpu", "junk": 1}},
+            ],
+        }
+        clean = cfgmod.validate_layout(layout, self.cfg)
+        self.assertEqual(clean["buttons"][0]["action"], {"type": "widget", "value": "clock"})
+        self.assertEqual(clean["buttons"][1]["action"], {"type": "widget", "value": "cpu"})
+
+        layout["buttons"][0]["action"]["value"] = "weather"
+        with self.assertRaises(ValueError):
+            cfgmod.validate_layout(layout, self.cfg)
+
     def test_toggle_states_are_validated_inside_a_layout(self):
         layout = {
             "pages": [{"id": "main", "name": "Main"}],

@@ -9,12 +9,12 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__
 from . import actions  # noqa: F401  (importing it binds the built-in action handlers)
-from . import activewindow, clipboard, config as cfgmod, discovery, fans, icons, media, mixpresets, mixer, outputs, soundboard, system
+from . import activewindow, art, clipboard, config as cfgmod, discovery, fans, icons, media, mixpresets, mixer, outputs, soundboard, system
 from . import protocol
 from .auth import Auth, PairingError
 from .errors import ActionError
@@ -58,8 +58,17 @@ async def poll_toggles():
     return toggles.snapshot(state["cfg"])
 
 
+async def poll_now_playing():
+    """Publish an opaque same-origin art URL; phones never fetch external MPRIS URLs."""
+    np = await media.now_playing(state["cfg"])
+    raw = np.get("art") if isinstance(np, dict) else ""
+    url = art.public_url(raw) if raw else ""
+    np["art"] = url
+    return np
+
+
 hub = StateHub({
-    "now_playing": lambda: media.now_playing(state["cfg"]),
+    "now_playing": poll_now_playing,
     "volume": system.get_volume,
     "system_stats": system.get_system_stats,
     "active_window": poll_active_window,
@@ -735,6 +744,48 @@ async def ws_endpoint(ws: WebSocket):
         return
     await ws.accept()
     await Session(StarletteSocket(ws), services).run()
+
+
+@app.post("/api/icons", status_code=201)
+async def upload_icon(request: Request):
+    """Store a phone-cropped PNG icon and return its opaque custom reference."""
+    require_token(request)
+    limit = icons.MAX_CUSTOM_ICON_BYTES
+    declared = request.headers.get("content-length")
+    if declared:
+        try:
+            if int(declared) > limit:
+                return JSONResponse({"error": f"Icon image must be {limit // 1024} KB or smaller"},
+                                    status_code=413)
+        except ValueError:
+            pass
+    try:
+        body = await request.body()
+    except Exception:
+        return JSONResponse({"error": "Could not read the icon image"}, status_code=400)
+    if len(body) > limit:
+        return JSONResponse({"error": f"Icon image must be {limit // 1024} KB or smaller"},
+                            status_code=413)
+    try:
+        ref = icons.save_custom_icon(body)
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    url = icons.icon_url(ref)
+    if not url:
+        raise HTTPException(status_code=500, detail="Could not store the uploaded icon")
+    return {"ref": ref, "url": url}
+
+
+@app.get("/api/art/{art_id}")
+async def get_art_file(art_id: str):
+    """Serve bounded, signature-checked album art by opaque id (same-origin CSP safe)."""
+    found = art.get(art_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="Art not found")
+    data, media_type = found
+    return Response(content=data, media_type=media_type,
+                    headers={"Cache-Control": "public, max-age=600, immutable",
+                             "ETag": f'"{art_id}"'})
 
 
 @app.get("/api/icons/{icon_id}")

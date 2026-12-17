@@ -18,7 +18,7 @@ def parse_now_playing(text):
     status, artist, title, art, player = parts
     return {
         "status": status or "Stopped", "artist": artist, "title": title,
-        "art": art if art.startswith(("http://", "https://")) else "", "player": player,
+        "art": art if art.startswith(("http://", "https://", "file://")) else "", "player": player,
     }
 
 
