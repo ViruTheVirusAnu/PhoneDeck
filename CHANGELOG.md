@@ -2,7 +2,7 @@
 
 All notable changes to PhoneDeck will be documented here.
 
-## [Unreleased]
+## [2.8.0] - 2026-12-17
 
 ### Added
 - README screenshots for the Dashboard, Deck, landscape focus deck, Audio Control Center, live graphs, Party mode,
