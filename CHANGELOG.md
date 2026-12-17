@@ -2,6 +2,21 @@
 
 All notable changes to PhoneDeck will be documented here.
 
+## [Unreleased]
+
+### Changed
+- **Adaptive shell from fold-cover phones to desktops.** The UI now fits screens from 280 px wide: compact
+  controls, a truncated brand and a five-button bottom nav keep small phones overflow-free, while short landscape
+  windows switch to a left navigation rail and spacious screens widen Settings, Tools and Apps. Settings keeps its
+  DOM order in two columns (**This phone | Paired devices**, then **Appearance | Connection & System**), Tools
+  places **Clipboard bridge** and **App volumes** on the first row with **Soundboard** below, and the installed
+  Apps list uses two columns when populated. Edit sheets stay bottom sheets on phones and dock as a right-side
+  panel on wide screens while keeping inert backgrounds and Escape/focus restoration. The viewport meta now
+  resizes content for the keyboard (`interactive-widget=resizes-content`), fields keep a bottom scroll margin and
+  `100dvh` sheets stay scrollable. Android adds a centered `layout-w600dp` connect form. Aura, Techno and Party
+  canvases follow `visualViewport` resizes, and the Deck keeps at least 44 px tiles on compact screens. No new
+  WebView dependency, permission or build dependency is added.
+
 ## [2.8.0] - 2026-12-17
 
 ### Added

@@ -69,7 +69,7 @@ function fitGrid() {
     cols = Math.max(2, Math.min(8, byWidth, ideal));
   }
   const rows = Math.ceil(count / cols);
-  const minRow = 64;
+  const minRow = 56;
   const maxRow = 200;
   const rowH = (rect.height - (rows - 1) * gap) / rows;
   grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;

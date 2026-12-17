@@ -2,6 +2,7 @@
 
 import re
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -23,6 +24,29 @@ class AndroidShellTests(unittest.TestCase):
         self.token_store = (
             APP / "java" / "io" / "github" / "viruthevirusanu" / "phonedeck" / "TokenStore.kt"
         ).read_text(encoding="utf-8")
+
+    def test_wide_connect_layout_matches_compact_ids_and_centers_form(self):
+        base = APP / "res" / "layout" / "activity_main.xml"
+        wide = APP / "res" / "layout-w600dp" / "activity_main.xml"
+        self.assertTrue(wide.exists(), "layout-w600dp/activity_main.xml missing")
+        ns = "{http://schemas.android.com/apk/res/android}"
+
+        def ids_in_order(path):
+            tree = ET.parse(path)
+            return [el.attrib[ns + "id"] for el in tree.iter() if ns + "id" in el.attrib]
+
+        base_ids = ids_in_order(base)
+        wide_ids = ids_in_order(wide)
+        self.assertEqual(base_ids, wide_ids)
+        self.assertIn("@+id/webview", wide_ids)
+        wide_text = wide.read_text(encoding="utf-8")
+        self.assertIn('android:id="@+id/web_container"', wide_text)
+        self.assertIn('android:id="@+id/webview"', wide_text)
+        self.assertIn('android:layout_width="520dp"', wide_text)
+        self.assertIn('android:layout_gravity="center_horizontal"', wide_text)
+        self.assertIn('android:padding="24dp"', wide_text)
+        self.assertIn('android:windowSoftInputMode="adjustResize"', self.manifest)
+        self.assertIn('android:configChanges="orientation|screenSize|keyboardHidden|uiMode"', self.manifest)
 
     def test_package_id_is_consistent(self):
         self.assertIn('namespace = "io.github.viruthevirusanu.phonedeck"', self.gradle)

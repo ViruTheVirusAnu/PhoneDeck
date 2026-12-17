@@ -305,6 +305,78 @@ class TestStage1Navigation(unittest.TestCase):
             self.assertIn(selector, self.style_css)
         self.assertIn(".icon-upload .btn,\n  .icon-crop .btn { min-height: 44px; }", self.style_css)
 
+    def test_adaptive_shell_compact_foundation(self):
+        self.assertIn(
+            'content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"',
+            self.index_html)
+        for rule in (
+            "text-size-adjust: 100%",
+            "--pad-x: clamp(",
+            ".screens { overflow-y: auto;",
+            "@media (max-width: 340px)",
+            ".chip span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }",
+            ".nav button { min-width: 0;",
+            "scroll-padding: 8px 0 calc(var(--nav-h) + 24px);",
+            "input, select, textarea { scroll-margin-bottom: calc(var(--nav-h) + 24px); }",
+            "max-height: 90dvh;",
+        ):
+            self.assertIn(rule, self.style_css)
+        # Coarse-pointer safety block must remain the final block in the stylesheet.
+        coarse_at = self.style_css.rfind("@media (pointer: coarse)")
+        self.assertNotEqual(coarse_at, -1)
+        coarse_tail = self.style_css[coarse_at:]
+        self.assertIn(".audio-out { min-height: 44px; }", coarse_tail)
+        self.assertEqual(coarse_tail.count("@media"), 1)
+
+    def test_adaptive_shell_themes_share_fluid_padding(self):
+        self.assertIn(':root[data-theme="aura"] .topbar { padding: 14px var(--pad-x) 8px; }', self.style_css)
+        self.assertIn(':root[data-theme="aura"] .screens { padding: 8px var(--pad-x) 22px; }', self.style_css)
+        self.assertNotIn("padding: 14px 16px 8px;", self.style_css)
+        self.assertNotIn("padding: 8px 16px 22px;", self.style_css)
+
+    def test_adaptive_shell_layout_modes(self):
+        self.assertIn("@media (orientation: landscape) and (max-height: 599px)", self.style_css)
+        self.assertNotIn("@media (orientation: landscape) and (max-height: 540px)", self.style_css)
+        self.assertIn(".nav { grid-column: 1; grid-row: 1 / 4; flex-direction: column; justify-content: center; border-top: 0; border-right: 1px solid var(--line); padding: 8px 6px calc(8px + var(--safe-b)); }", self.style_css)
+        self.assertIn("#screen-dashboard { max-width: 1120px; grid-template-columns: repeat(12, minmax(0, 1fr)); }", self.style_css)
+
+    def test_adaptive_shell_wide_screens(self):
+        tools_js = (WEB_DIR / "js" / "tools.js").read_text(encoding="utf-8")
+        for cls in ("settings-phone", "settings-devices", "settings-appearance", "settings-system"):
+            self.assertIn(f'class: "settings-section {cls}"', self.settings_js)
+        for cls in ("tools-clipboard", "tools-mixer", "tools-sound"):
+            self.assertIn(f"tools-section {cls}", tools_js)
+        for rule in (
+            "#screen-apps, #screen-tools, #screen-settings { max-width: 1120px;",
+            "#screen-settings > .screen-head, #screen-tools > .screen-head { grid-column: 1 / -1; }",
+            "#screen-settings, #screen-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));",
+            "#screen-apps .list { grid-template-columns: repeat(2, minmax(0, 1fr)); }",
+        ):
+            self.assertIn(rule, self.style_css)
+
+    def test_adaptive_shell_side_sheet(self):
+        self.assertIn("@keyframes sheet-side", self.style_css)
+        spacious = self.style_css.split("@media (min-width: 760px) and (min-height: 600px)")[-1]
+        for rule in (
+            "#sheet { top: 0; bottom: 0; left: auto; right: 0; width: min(440px, 42vw);",
+            "max-width: none; max-height: none; margin: 0;",
+            "animation: sheet-side .2s ease-out;",
+        ):
+            self.assertIn(rule, spacious)
+
+    def test_adaptive_shell_deck_compact_fallback(self):
+        self.assertIn("const minRow = 56;", self.deck_js)
+        self.assertIn('.grid[data-fit="scroll"] .tile', self.style_css)
+        self.assertIn('.grid[data-fit="scroll"] .tile .ico-chip', self.style_css)
+
+    def test_adaptive_shell_canvas_resize_hooks(self):
+        for src in (self.aura_js, self.techno_js):
+            self.assertIn("window.visualViewport?.addEventListener(\"resize\", sync, { passive: true })", src)
+            self.assertIn("W = Math.max(1, canvas.clientWidth || window.innerWidth);", src)
+        self.assertIn("function onViewportResize() { resize(); }", self.party_js)
+        self.assertIn("window.visualViewport?.addEventListener(\"resize\", onViewportResize)", self.party_js)
+        self.assertIn("window.visualViewport?.removeEventListener(\"resize\", onViewportResize)", self.party_js)
+
     def test_config_schema_remains_unmodified(self):
         # Invariant 5: No Config Schema Increment (schema version 2)
         from phonedeck import migrations

@@ -253,7 +253,7 @@ function render() {
     h("div", { class: "screen-head" }, h("h1", {}, "Settings")),
 
     // Card 1: This phone
-    h("section", {},
+    h("section", { class: "settings-section settings-phone" },
       h("div", { class: "sec" }, h("h2", {}, "This phone")),
       h("div", { class: "card rows" },
         row("Name", myName),
@@ -265,12 +265,12 @@ function render() {
         h("button", { class: "btn small danger", onclick: unpair }, "Unpair"))),
 
     // Card 2: Paired devices
-    h("section", {},
+    h("section", { class: "settings-section settings-devices" },
       h("div", { class: "sec" }, h("h2", {}, "Paired devices")),
       ...pairedDevicesContent),
 
     // Card 3: Appearance
-    h("section", {},
+    h("section", { class: "settings-section settings-appearance" },
       h("div", { class: "sec" }, h("h2", {}, "Appearance")),
       h("div", { class: "card row theme-row" },
         h("span", { class: "row-label" }, "Theme"),
@@ -296,7 +296,7 @@ function render() {
       auraCard()),
 
     // Card 4: Connection & System
-    h("section", {},
+    h("section", { class: "settings-section settings-system" },
       h("div", { class: "sec" }, h("h2", {}, "Connection & System")),
       h("div", { class: "card rows" },
         row("Laptop", S.host || "—"),

@@ -144,6 +144,119 @@ def call(method, path, body=None, headers=None):
         return json.load(r)
 
 
+VIEWPORTS = [
+    (280, 653), (320, 568), (360, 640), (390, 844), (430, 932),
+    (640, 360), (844, 390), (932, 430), (844, 560), (1280, 560),
+    (768, 1024), (1024, 768), (1280, 900), (1440, 900),
+]
+
+
+def goto_screen(page, name):
+    page.evaluate("(name) => { if (location.hash.slice(1) !== name) location.hash = name; }", name)
+    page.wait_for_selector(f"#screen-{name}:not([hidden])", timeout=5000)
+    page.wait_for_timeout(80)
+
+
+def audit_viewport(page):
+    """Measure horizontal fit, reachable controls and chrome geometry for the active screen."""
+    return page.evaluate("""() => {
+        const vw = window.innerWidth;
+        const doc = document.documentElement;
+        const screens = document.querySelector('#screens');
+        const nav = document.querySelector('#nav');
+        const rectOf = (el) => {
+            const r = el.getBoundingClientRect();
+            return { left: r.left, right: r.right, top: r.top, bottom: r.bottom,
+                     width: r.width, height: r.height };
+        };
+        const isVisible = (el) => {
+            if (!el || el.closest('[hidden]')) return false;
+            const r = el.getBoundingClientRect();
+            const s = getComputedStyle(el);
+            return r.width > 0 && r.height > 0 && s.display !== 'none' && s.visibility !== 'hidden';
+        };
+        const STRIP_SELECTOR = '.chips, .template-chips, .audio-scenes, .deck-editbar';
+        const stripFor = (el) => {
+            const strip = el.closest(STRIP_SELECTOR);
+            if (!strip || !screens.contains(strip) || !isVisible(strip)) return null;
+            const ox = getComputedStyle(strip).overflowX;
+            if (ox !== 'auto' && ox !== 'scroll') return null;
+            return strip;
+        };
+        const controls = [...document.querySelectorAll(
+            'button, a[href], input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])')];
+        const offenders = [];
+        for (const el of controls) {
+            if (!isVisible(el)) continue;
+            const r = el.getBoundingClientRect();
+            if (r.right <= vw + 1 && r.left >= -1) continue;
+            const strip = stripFor(el);
+            if (strip) {
+                const sr = strip.getBoundingClientRect();
+                const pr = strip.parentElement ? strip.parentElement.getBoundingClientRect() : sr;
+                if (sr.left >= -1 && sr.right <= vw + 1 && pr.left >= -1 && pr.right <= vw + 1) continue;
+            }
+            offenders.push(`${el.tagName}.${String(el.className).slice(0, 36)}:${Math.round(r.left)}-${Math.round(r.right)}`);
+        }
+        const scrollerOffenders = [];
+        const navButtons = [...document.querySelectorAll('#nav button')];
+        const navVisible = navButtons.length === 5 && navButtons.every(isVisible);
+        const activeScreen = document.querySelector('.screen:not([hidden])');
+        const screensRight = screens.getBoundingClientRect().right;
+        const screensLeft = screens.getBoundingClientRect().left;
+        const screensStyle = getComputedStyle(screens);
+        const contentRight = screensRight - (parseFloat(screensStyle.paddingRight) || 0);
+        const contentLeft = screensLeft + (parseFloat(screensStyle.paddingLeft) || 0);
+        const overflowers = [];
+        for (const el of (activeScreen ? activeScreen.querySelectorAll('*') : [])) {
+            if (!isVisible(el)) continue;
+            const r = el.getBoundingClientRect();
+            if (r.right <= contentRight + 1 && r.left >= contentLeft - 1) continue;
+            if (stripFor(el)) continue;
+            overflowers.push(`${el.tagName}.${String(el.className).slice(0, 40)}:${Math.round(r.left)}-${Math.round(r.right)}/${Math.round(r.width)}`);
+        }
+        const strips = activeScreen
+            ? [...new Set(activeScreen.querySelectorAll(STRIP_SELECTOR))].filter((s) => isVisible(s) && screens.contains(s))
+            : [];
+        for (const strip of strips) {
+            const style = getComputedStyle(strip);
+            const sr = strip.getBoundingClientRect();
+            const pr = strip.parentElement ? strip.parentElement.getBoundingClientRect() : sr;
+            const tag = `${String(strip.className).slice(0, 40)}:${Math.round(sr.left)}-${Math.round(sr.right)}`;
+            if (style.overflowX !== 'auto' && style.overflowX !== 'scroll') scrollerOffenders.push(`not-scrollable-x:${tag}`);
+            if (style.flexWrap === 'wrap') scrollerOffenders.push(`wraps:${tag}`);
+            if (sr.left < -1 || sr.right > vw + 1) scrollerOffenders.push(`strip-outside:${tag}`);
+            if (pr.left < -1 || pr.right > vw + 1) scrollerOffenders.push(`parent-outside:${tag}`);
+            if (strip.scrollWidth > strip.clientWidth + 1) {
+                const saved = strip.scrollLeft;
+                strip.scrollLeft = saved + 10;
+                if (strip.scrollLeft === saved) scrollerOffenders.push(`cannot-scroll:${tag}`);
+                strip.scrollLeft = saved;
+            }
+        }
+        const h1 = activeScreen && activeScreen.querySelector('h1');
+        let h1Visible = false;
+        if (h1 && isVisible(h1)) {
+            const r = h1.getBoundingClientRect();
+            h1Visible = r.left >= -1 && r.right <= vw + 1;
+        }
+        return {
+            docOverflow: doc.scrollWidth > vw + 1,
+            docScrollWidth: doc.scrollWidth,
+            screenOverflow: screens.scrollWidth > screens.clientWidth + 1,
+            screenScrollWidth: screens.scrollWidth,
+            screenClientWidth: screens.clientWidth,
+            navVisible, h1Visible,
+            offenders: offenders.slice(0, 12),
+            overflowers: overflowers.slice(0, 12),
+            scrollerOffenders,
+            navRect: rectOf(nav),
+            topbarRect: rectOf(document.querySelector('.topbar')),
+            screensRect: rectOf(screens),
+        };
+    }""")
+
+
 def main():
     tmp = tempfile.TemporaryDirectory()
     tmp_path = Path(tmp.name)
@@ -936,6 +1049,304 @@ esac
             }""")
             page.wait_for_timeout(150)
             assert 45 in page.evaluate("window.__vibes"), page.evaluate("window.__vibes")
+
+            # Adaptive shell: every viewport from fold-cover phones to desktops must fit and route cleanly.
+            page.evaluate("() => { localStorage.setItem('phonedeck.theme', 'dark'); location.hash = 'dashboard'; }")
+            page.reload(wait_until="networkidle")
+            page.wait_for_selector("#screen-dashboard:not([hidden])", timeout=10000)
+
+            for width, height in VIEWPORTS:
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_timeout(180)
+                for name in ("dashboard", "deck", "apps", "tools", "settings"):
+                    goto_screen(page, name)
+                    info = audit_viewport(page)
+                    where = f"{width}x{height} {name}"
+                    assert not info["docOverflow"], f"{where}: document overflows horizontally: {info}"
+                    assert not info["screenOverflow"], f"{where}: screens overflow horizontally: {info}"
+                    assert info["navVisible"], f"{where}: a nav button is missing or hidden: {info}"
+                    assert info["h1Visible"], f"{where}: active heading is not visible: {info}"
+                    assert not info["offenders"], f"{where}: controls outside viewport: {info['offenders']}"
+                    assert not info["overflowers"], f"{where}: content outside screen padding: {info['overflowers']}"
+                    assert not info["scrollerOffenders"], (
+                        f"{where}: horizontal scroller is clipped, wrapped or cannot scroll: {info['scrollerOffenders']}")
+
+            # Compact mode uses the bottom nav and single-column Settings.
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(180)
+            goto_screen(page, "settings")
+            compact = page.evaluate("""() => {
+                const nav = document.querySelector('#nav').getBoundingClientRect();
+                const settings = document.querySelector('#screen-settings');
+                return { navTop: nav.top, navWidth: nav.width, settingsDisplay: getComputedStyle(settings).display };
+            }""")
+            assert compact["navTop"] > 600 and compact["navWidth"] > 300, compact
+            assert compact["settingsDisplay"] != "grid", compact
+
+            # Short landscape windows use the left rail, not a stretched bottom bar.
+            for width, height in ((844, 390), (640, 360), (844, 560), (1280, 560)):
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_timeout(180)
+                goto_screen(page, "settings")
+                rail = page.evaluate("""() => {
+                    const nav = document.querySelector('#nav').getBoundingClientRect();
+                    const screens = document.querySelector('#screens').getBoundingClientRect();
+                    return { navLeft: nav.left, navRight: nav.right, navHeight: nav.height, screensLeft: screens.left };
+                }""")
+                assert rail["navLeft"] < 20 and rail["navRight"] < 120 and rail["navHeight"] > 200, (width, height, rail)
+                assert rail["screensLeft"] >= rail["navRight"] - 1, (width, height, rail)
+
+            # Spacious mode: wide Settings/Tools/Apps, with Settings source order kept row by row.
+            for width, height in ((768, 1024), (1024, 768), (1280, 900), (1440, 900)):
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_timeout(180)
+                goto_screen(page, "settings")
+                page.wait_for_selector("#screen-settings .settings-phone", timeout=5000)
+                layout = page.evaluate("""() => {
+                    const box = (sel) => {
+                        const r = document.querySelector(sel).getBoundingClientRect();
+                        return { top: r.top, left: r.left, right: r.right, bottom: r.bottom,
+                                 width: r.width, height: r.height };
+                    };
+                    return {
+                        phone: box('.settings-phone'), devices: box('.settings-devices'),
+                        appearance: box('.settings-appearance'), system: box('.settings-system'),
+                    };
+                }""")
+                where = f"{width}x{height}"
+                assert abs(layout["phone"]["top"] - layout["devices"]["top"]) < 2, (where, layout)
+                assert layout["devices"]["left"] >= layout["phone"]["right"] - 1, (where, layout)
+                assert abs(layout["appearance"]["top"] - layout["system"]["top"]) < 2, (where, layout)
+                assert layout["appearance"]["top"] >= max(layout["phone"]["bottom"], layout["devices"]["bottom"]) - 1, \
+                    (where, layout)
+                ordered = sorted(
+                    (("phone", layout["phone"]), ("devices", layout["devices"]),
+                     ("appearance", layout["appearance"]), ("system", layout["system"])),
+                    key=lambda item: (round(item[1]["top"]), item[1]["left"]))
+                assert [name for name, _ in ordered] == ["phone", "devices", "appearance", "system"], (where, ordered)
+                for name in ("apps", "tools", "settings"):
+                    goto_screen(page, name)
+                    px = page.evaluate(
+                        "(name) => document.querySelector('#screen-' + name).getBoundingClientRect().width", name)
+                    assert px >= 719, f"{where} {name}: screen is too narrow ({px}px)"
+                    if width >= 1024:
+                        assert px > 720, f"{where} {name}: wide screen did not widen ({px}px)"
+                    assert px <= 1121, f"{where} {name}: screen exceeded the 1120px cap ({px}px)"
+
+            # Spacious Tools: Clipboard and App volumes share row 1; Soundboard sits under Clipboard.
+            page.set_viewport_size({"width": 1280, "height": 900})
+            page.wait_for_timeout(180)
+            goto_screen(page, "tools")
+            page.wait_for_selector("#screen-tools .tools-sound", timeout=5000)
+            tools_layout = page.evaluate("""() => {
+                const box = (sel) => {
+                    const r = document.querySelector(sel).getBoundingClientRect();
+                    return { top: r.top, left: r.left, right: r.right, bottom: r.bottom };
+                };
+                return { clipboard: box('.tools-clipboard'), mixer: box('.tools-mixer'), sound: box('.tools-sound') };
+            }""")
+            assert abs(tools_layout["clipboard"]["top"] - tools_layout["mixer"]["top"]) < 2, tools_layout
+            assert tools_layout["mixer"]["left"] >= tools_layout["clipboard"]["right"] - 1, tools_layout
+            assert tools_layout["sound"]["top"] >= tools_layout["clipboard"]["bottom"] - 1, tools_layout
+
+            # Spacious Apps: the installed list uses two columns when it has multiple items.
+            goto_screen(page, "apps")
+            page.wait_for_selector("#disc-apps-list .app-list-item", timeout=10000)
+            apps_layout = page.evaluate("""() => {
+                const list = document.querySelector('#disc-apps-list');
+                if (!list) return { items: 0 };
+                const r = list.getBoundingClientRect();
+                return {
+                    items: list.children.length,
+                    columns: getComputedStyle(list).gridTemplateColumns.split(' ').filter(Boolean).length,
+                    right: r.right,
+                    vw: window.innerWidth,
+                };
+            }""")
+            assert apps_layout["items"] >= 2, apps_layout
+            assert apps_layout["columns"] == 2, apps_layout
+            assert apps_layout["right"] <= apps_layout["vw"] + 1, apps_layout
+
+            # Sheets are bottom sheets on compact screens and dock to the right on spacious screens.
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(180)
+            goto_screen(page, "dashboard")
+            page.wait_for_selector("#screen-dashboard .audio-out", timeout=5000)
+            page.click("#screen-dashboard .audio-out")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.wait_for_selector("#sheet .output-row", timeout=5000)
+            page.evaluate(
+                "() => Promise.all(document.querySelector('#sheet').getAnimations().map((a) => a.finished.catch(() => {})))")
+            page.wait_for_timeout(60)
+            sheet_bottom = page.evaluate("""() => {
+                const r = document.querySelector('#sheet').getBoundingClientRect();
+                return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, vh: innerHeight };
+            }""")
+            assert abs(sheet_bottom["bottom"] - sheet_bottom["vh"]) <= 2, sheet_bottom
+            assert sheet_bottom["width"] <= 560, sheet_bottom
+            assert page.evaluate("() => document.querySelector('#app').inert === true"), "compact sheet must inert the app"
+
+            page.set_viewport_size({"width": 1280, "height": 900})
+            page.wait_for_timeout(180)
+            page.evaluate(
+                "() => Promise.all(document.querySelector('#sheet').getAnimations().map((a) => a.finished.catch(() => {})))")
+            page.wait_for_timeout(60)
+            sheet_side = page.evaluate("""() => {
+                const r = document.querySelector('#sheet').getBoundingClientRect();
+                return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width,
+                         vw: innerWidth, vh: innerHeight };
+            }""")
+            assert abs(sheet_side["right"] - sheet_side["vw"]) <= 2, sheet_side
+            assert sheet_side["top"] <= 1, sheet_side
+            assert sheet_side["bottom"] - sheet_side["top"] >= sheet_side["vh"] - 2, sheet_side
+            assert sheet_side["width"] <= 442, sheet_side
+            assert page.evaluate("() => document.querySelector('#app').inert === true"), "side sheet must inert the app"
+
+            # Resizing back to compact while open returns the sheet to a bottom sheet.
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(180)
+            page.evaluate(
+                "() => Promise.all(document.querySelector('#sheet').getAnimations().map((a) => a.finished.catch(() => {})))")
+            page.wait_for_timeout(60)
+            sheet_again = page.evaluate("""() => {
+                const r = document.querySelector('#sheet').getBoundingClientRect();
+                return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width, vh: innerHeight };
+            }""")
+            assert abs(sheet_again["bottom"] - sheet_again["vh"]) <= 2, sheet_again
+            assert sheet_again["width"] <= 560, sheet_again
+            assert page.evaluate("() => document.querySelector('#app').inert === true"), \
+                "resized sheet must keep the app inert"
+            page.keyboard.press("Escape")
+            page.wait_for_selector("#sheet", state="hidden", timeout=5000)
+            assert page.evaluate("() => document.querySelector('#app').inert === false"), \
+                "closing the sheet must clear inert"
+            assert page.evaluate(
+                "() => document.activeElement === document.querySelector('#screen-dashboard .audio-out')"), \
+                "closing the sheet must restore focus to its opener"
+
+            # Keyboard/IME simulation: a focused clipboard field stays visible in a reduced viewport.
+            page.set_viewport_size({"width": 390, "height": 420})
+            page.wait_for_timeout(180)
+            goto_screen(page, "tools")
+            page.wait_for_selector("#screen-tools textarea.clipboard-input", timeout=5000)
+            page.focus("#screen-tools textarea.clipboard-input")
+            page.wait_for_timeout(120)
+            keyboard = page.evaluate("""() => {
+                const input = document.querySelector('#screen-tools textarea.clipboard-input');
+                const r = input.getBoundingClientRect();
+                const screens = document.querySelector('#screens');
+                const sr = screens.getBoundingClientRect();
+                return {
+                    top: r.top, bottom: r.bottom, vh: innerHeight,
+                    screenTop: sr.top, screenBottom: sr.bottom,
+                    focused: document.activeElement === input,
+                    screensScroll: screens.scrollTop,
+                };
+            }""")
+            assert keyboard["focused"], keyboard
+            assert keyboard["top"] >= keyboard["screenTop"] - 1, keyboard
+            assert keyboard["bottom"] <= keyboard["screenBottom"] + 1, keyboard
+            assert keyboard["bottom"] <= keyboard["vh"] + 1, keyboard
+            assert keyboard["screensScroll"] >= 0, keyboard
+
+            # Compact Deck: tiles stay at least 44px high with no horizontal page overflow.
+            for width, height in ((320, 568), (280, 653)):
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_timeout(180)
+                goto_screen(page, "deck")
+                page.wait_for_timeout(240)
+                deck_layout = page.evaluate("""() => {
+                    const grid = document.querySelector('#screen-deck .grid');
+                    if (!grid) return { tiles: 0 };
+                    const tiles = [...grid.querySelectorAll('.tile')];
+                    const r = grid.getBoundingClientRect();
+                    return {
+                        columns: getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length,
+                        left: r.left, right: r.right, vw: innerWidth,
+                        tiles: tiles.length,
+                        minHeight: tiles.length ? Math.min(...tiles.map((t) => t.getBoundingClientRect().height)) : 0,
+                    };
+                }""")
+                assert deck_layout["tiles"] > 0, (width, height, deck_layout)
+                assert deck_layout["columns"] >= 2, (width, height, deck_layout)
+                assert deck_layout["left"] >= -1 and deck_layout["right"] <= deck_layout["vw"] + 1, (width, height, deck_layout)
+                assert deck_layout["minHeight"] >= 44, (width, height, deck_layout)
+
+            # Every theme shares the responsive rules; Aura/Techno canvases follow viewport resizes.
+            for theme_name, canvas_sel in (("light", None), ("system", None),
+                                           ("aura", "#aura-sky"), ("techno", "#techno-grid")):
+                page.evaluate("""(theme) => {
+                    localStorage.setItem('phonedeck.theme', theme === 'aura' ? 'dark' : theme);
+                    localStorage.setItem('phonedeck.aura', theme === 'aura' ? '1' : '0');
+                    location.hash = 'dashboard';
+                }""", theme_name)
+                page.reload(wait_until="networkidle")
+                page.wait_for_selector("#screen-dashboard:not([hidden])", timeout=10000)
+                for width, height in ((280, 653), (320, 568), (844, 390), (1280, 900)):
+                    page.set_viewport_size({"width": width, "height": height})
+                    page.wait_for_timeout(200)
+                    for name in ("dashboard", "deck", "apps", "tools", "settings"):
+                        goto_screen(page, name)
+                        info = audit_viewport(page)
+                        where = f"theme={theme_name} {width}x{height} {name}"
+                        assert not info["docOverflow"], f"{where}: document overflows horizontally: {info}"
+                        assert not info["screenOverflow"], f"{where}: screens overflow horizontally: {info}"
+                        assert info["navVisible"], f"{where}: a nav button is missing or hidden: {info}"
+                        assert info["h1Visible"], f"{where}: active heading is not visible: {info}"
+                        assert not info["offenders"], f"{where}: controls outside viewport: {info['offenders']}"
+                        assert not info["overflowers"], f"{where}: content outside screen padding: {info['overflowers']}"
+                        assert not info["scrollerOffenders"], (
+                            f"{where}: horizontal scroller is clipped, wrapped or cannot scroll: "
+                            f"{info['scrollerOffenders']}")
+                    if canvas_sel:
+                        dims = page.evaluate("""(sel) => {
+                            const c = document.querySelector(sel);
+                            const r = c.getBoundingClientRect();
+                            const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+                            const w = Math.max(1, c.clientWidth || innerWidth);
+                            const h = Math.max(1, c.clientHeight || innerHeight);
+                            return {
+                                hidden: c.hidden, width: c.width, height: c.height,
+                                expectedWidth: Math.round(w * dpr), expectedHeight: Math.round(h * dpr),
+                                rectWidth: Math.round(r.width), rectHeight: Math.round(r.height),
+                                vw: innerWidth, vh: innerHeight,
+                            };
+                        }""", canvas_sel)
+                        where = f"theme={theme_name} {width}x{height} canvas"
+                        assert not dims["hidden"], (where, dims)
+                        assert dims["width"] == dims["expectedWidth"], (where, dims)
+                        assert dims["height"] == dims["expectedHeight"], (where, dims)
+
+            page.evaluate("() => { localStorage.setItem('phonedeck.theme', 'dark'); localStorage.setItem('phonedeck.aura', '0'); }")
+            page.set_viewport_size({"width": 390, "height": 844})
+
+            # Pair screen: no token, no overflow, card and controls fit on a fold cover and a tablet.
+            for width, height in ((280, 568), (768, 1024)):
+                pair_ctx = browser.new_context(viewport={"width": width, "height": height})
+                pair_page = pair_ctx.new_page()
+                pair_page.on("pageerror", lambda e: errors.append(f"pair-pageerror:{e}"))
+                pair_page.goto(BASE, wait_until="networkidle")
+                pair_page.wait_for_selector("#pair:not([hidden])", timeout=10000)
+                pair = pair_page.evaluate("""() => {
+                    const card = document.querySelector('#pair .pair-card').getBoundingClientRect();
+                    const code = document.querySelector('#pair-code');
+                    const go = document.querySelector('#pair-go');
+                    const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+                    return {
+                        overflow: document.documentElement.scrollWidth > innerWidth + 1,
+                        vw: innerWidth, vh: innerHeight,
+                        card: box(document.querySelector('#pair .pair-card')),
+                        code: box(code), go: box(go),
+                    };
+                }""")
+                where = f"pair {width}x{height}"
+                assert not pair["overflow"], (where, pair)
+                for key in ("card", "code", "go"):
+                    assert pair[key]["left"] >= -1 and pair[key]["right"] <= pair["vw"] + 1, (where, key, pair)
+                    assert pair[key]["top"] >= -1 and pair[key]["bottom"] <= pair["vh"] + 1, (where, key, pair)
+                assert pair_page.locator("#pair-code").is_visible() and pair_page.locator("#pair-code").is_enabled()
+                assert pair_page.locator("#pair-go").is_visible() and pair_page.locator("#pair-go").is_enabled()
+                pair_ctx.close()
 
             assert not errors, "browser errors: " + "; ".join(errors)
             browser.close()

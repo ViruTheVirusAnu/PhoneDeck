@@ -110,6 +110,8 @@ function resize() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+function onViewportResize() { resize(); }
+
 /* ---------- drawing ---------- */
 
 function drawBars(cx, cy, maxR, t) {
@@ -308,6 +310,8 @@ export function openParty() {
   off.push(bus.on("conn", onConn));
   window.addEventListener("resize", resize);
   off.push(() => window.removeEventListener("resize", resize));
+  window.visualViewport?.addEventListener("resize", onViewportResize);
+  off.push(() => window.visualViewport?.removeEventListener("resize", onViewportResize));
   off.push(bus.on("unpaired", closeParty));
 
   send({ type: "levels", on: true });

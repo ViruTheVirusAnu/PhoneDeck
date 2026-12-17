@@ -388,7 +388,7 @@ function mixerSection() {
       icon("mute"), "Mute all")))
     : null;
 
-  return h("section", {}, header, toolbar, mixerStatus === "ready" ? sceneBar() : null, content);
+  return h("section", { class: "tools-section tools-mixer" }, header, toolbar, mixerStatus === "ready" ? sceneBar() : null, content);
 }
 
 /* ---------- clipboard ---------- */
@@ -432,7 +432,7 @@ function clipboardCard() {
   } }, icon("refresh"), "Get from laptop");
 
   if (!canClipboard) {
-    return h("section", {},
+    return h("section", { class: "tools-section tools-clipboard" },
       h("div", { class: "sec" }, h("h2", {}, "Clipboard bridge"), h("span", { class: "tag" }, "Input capability")),
       h("div", { class: "card info" },
         h("p", { style: "font-weight:600;margin:0 0 6px" }, "Clipboard access is off"),
@@ -441,7 +441,7 @@ function clipboardCard() {
         h("p", { style: "margin:0" }, h("code", {}, `phonedeck allow ${S.meId || "<id>"} input`))));
   }
 
-  return h("section", {},
+  return h("section", { class: "tools-section tools-clipboard" },
     h("div", { class: "sec" }, h("h2", {}, "Clipboard bridge")),
     h("div", { class: "card" },
       input,
@@ -481,7 +481,7 @@ function soundSection() {
     }));
   }
 
-  return h("section", {}, header, content);
+  return h("section", { class: "tools-section tools-sound" }, header, content);
 }
 
 function render() {
