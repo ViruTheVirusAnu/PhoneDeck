@@ -112,6 +112,7 @@ class QrScanActivity : AppCompatActivity() {
         }, ContextCompat.getMainExecutor(this))
     }
 
+    @ExperimentalGetImage
     private fun analyze(proxy: ImageProxy) {
         try {
             if (handled) return
@@ -132,7 +133,7 @@ class QrScanActivity : AppCompatActivity() {
         }
     }
 
-    @OptIn(ExperimentalGetImage::class)
+    @ExperimentalGetImage
     private fun decode(proxy: ImageProxy): String? {
         val mediaImage = proxy.image ?: return null
         val plane = mediaImage.planes[0]

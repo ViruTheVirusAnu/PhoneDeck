@@ -88,7 +88,7 @@ class AndroidShellTests(unittest.TestCase):
                       "ProcessCameraProvider", "ImageAnalysis", "MultiFormatReader",
                       "BarcodeFormat.QR_CODE", "HybridBinarizer", "PlanarYUVLuminanceSource",
                       "EXTRA_PAYLOAD", "unbindAll", "shutdown", "releaseCamera()",
-                      "@OptIn(ExperimentalGetImage::class)", "finish()"):
+                      "@ExperimentalGetImage", "finish()"):
             self.assertIn(token, scan)
         self.assertNotIn("FileOutputStream", scan)
         self.assertNotIn("http", scan.lower())
