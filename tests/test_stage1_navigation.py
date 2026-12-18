@@ -365,7 +365,7 @@ class TestStage1Navigation(unittest.TestCase):
             self.assertIn(rule, spacious)
 
     def test_adaptive_shell_deck_compact_fallback(self):
-        self.assertIn("const minRow = 56;", self.deck_js)
+        self.assertIn("const minRow = 76;", self.deck_js)
         self.assertIn('.grid[data-fit="scroll"] .tile', self.style_css)
         self.assertIn('.grid[data-fit="scroll"] .tile .ico-chip', self.style_css)
 

@@ -69,7 +69,7 @@ function fitGrid() {
     cols = Math.max(2, Math.min(8, byWidth, ideal));
   }
   const rows = Math.ceil(count / cols);
-  const minRow = 56;
+  const minRow = 76;
   const maxRow = 200;
   const rowH = (rect.height - (rows - 1) * gap) / rows;
   grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
@@ -77,7 +77,8 @@ function fitGrid() {
   if (rowH < minRow) {
     grid.dataset.fit = "scroll";
     grid.style.gridTemplateRows = "";
-    grid.style.gridAutoRows = `${minRow}px`;
+    grid.style.gridAutoRows = "max-content";
+    grid.style.setProperty("--fit-row", `${minRow}px`);
     grid.style.alignContent = "start";
   } else if (rowH > maxRow) {
     grid.dataset.fit = "fill";
@@ -1029,13 +1030,13 @@ function render() {
   if (editing) tiles.push(h("button", { class: "tile add", onclick: () => openEditor(null) }, h("span", { class: "ico-chip" }, "+"), h("span", { class: "lbl" }, "Add")));
   if (!tiles.length) tiles.push(h("div", { class: "card empty", style: "grid-column:1/-1" }, h("strong", {}, "No buttons on this page"), "Tap Edit, then Add."));
 
-  const toggle = h("button", { class: "btn small" + (editing ? " primary" : ""), "aria-pressed": editing, onclick: () => { editing = !editing; render(); if (!editing) followActiveWindow(); } }, icon("edit"), editing ? "Done" : "Edit deck");
+  const toggle = h("button", { class: "btn small" + (editing ? " primary" : ""), "aria-pressed": editing, onclick: () => { editing = !editing; render(); if (!editing) followActiveWindow(); } }, icon("edit"), h("span", { class: "btn-label" }, editing ? "Done" : "Edit deck"));
   const focus = h("button", {
     class: "btn small",
     "aria-pressed": isFocus(),
     title: isFocus() ? "Exit full-screen deck" : "Full-screen landscape deck",
     onclick: toggleFocus,
-  }, icon(isFocus() ? "close" : "expand"), isFocus() ? "Exit" : "Focus");
+  }, icon(isFocus() ? "close" : "expand"), h("span", { class: "btn-label" }, isFocus() ? "Exit" : "Focus"));
   const tools = h("button", { class: "btn small icon-only", onclick: openDeckTools,
     title: "Deck tools: starter decks, import and export", "aria-label": "Deck tools" }, icon("gear"));
   const actions = h("div", { class: "deck-actions" }, tools, focus, toggle);
