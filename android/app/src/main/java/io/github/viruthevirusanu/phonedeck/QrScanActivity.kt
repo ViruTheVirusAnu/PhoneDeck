@@ -11,7 +11,6 @@ import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -112,7 +111,6 @@ class QrScanActivity : AppCompatActivity() {
         }, ContextCompat.getMainExecutor(this))
     }
 
-    @ExperimentalGetImage
     private fun analyze(proxy: ImageProxy) {
         try {
             if (handled) return
@@ -133,13 +131,11 @@ class QrScanActivity : AppCompatActivity() {
         }
     }
 
-    @ExperimentalGetImage
     private fun decode(proxy: ImageProxy): String? {
-        val mediaImage = proxy.image ?: return null
-        val plane = mediaImage.planes[0]
+        val plane = proxy.planes.firstOrNull() ?: return null
         val buffer = plane.buffer
-        val width = mediaImage.width
-        val height = mediaImage.height
+        val width = proxy.width
+        val height = proxy.height
         val rowStride = plane.rowStride
         val pixelStride = plane.pixelStride
 

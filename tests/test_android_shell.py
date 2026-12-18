@@ -88,9 +88,11 @@ class AndroidShellTests(unittest.TestCase):
                       "ProcessCameraProvider", "ImageAnalysis", "MultiFormatReader",
                       "BarcodeFormat.QR_CODE", "HybridBinarizer", "PlanarYUVLuminanceSource",
                       "EXTRA_PAYLOAD", "unbindAll", "shutdown", "releaseCamera()",
-                      "@ExperimentalGetImage", "finish()"):
+                      "proxy.planes", "proxy.width", "proxy.height", "finish()"):
             self.assertIn(token, scan)
         self.assertNotIn("FileOutputStream", scan)
+        self.assertNotIn("ExperimentalGetImage", scan)
+        self.assertNotIn("proxy.image", scan)
         self.assertNotIn("http", scan.lower())
         self.assertIn("scan_permission_denied", self.strings)
         self.assertIn("scan_cancel", self.strings)
