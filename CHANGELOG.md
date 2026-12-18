@@ -16,7 +16,7 @@ All notable changes to PhoneDeck will be documented here.
   `PHONEDECK_DISCOVERY_PORT`; `0` disables it) that answers only valid probes from local private peers. The
   Android connect screen adds **Find laptops**, lists discovered laptops, and connects only after the user taps
   one. Replies contain only the display name, port, protocol and version — never pairing codes, tokens, device
-  lists or configuration. The Android scanner and discovery need a fresh Android build.
+  lists or configuration. QR scanning and discovery ship in the signed Android `0.2.0` release.
 
 ### Changed
 - The web pairing screen reads only an exact `#pair=<6 digits>` fragment, prefills the one-time code and removes

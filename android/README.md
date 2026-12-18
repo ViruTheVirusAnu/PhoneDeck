@@ -3,11 +3,10 @@
 This is the installable companion for the PhoneDeck laptop service. It is a thin Kotlin shell around the same
 web UI, so the laptop remains the single source of truth and nothing is sent to a cloud service.
 
-Status: **0.1.0 beta**. LAN-only. Android 8.0 (API 26) or newer.
+Status: **0.2.0 beta**. LAN-only. Android 8.0 (API 26) or newer.
 
-> QR pairing and LAN discovery are in this source tree. The published `0.1.0` APK predates them, so build a fresh
-> APK through GitHub Actions (or locally) to use **Scan QR** and **Find laptops**. Manual entry still works on
-> older APKs.
+> `0.2.0` adds **Scan QR** and **Find laptops**. Manual address and code entry still work, and the app remains
+> compatible with older laptop services.
 
 ## What the app does
 
@@ -32,9 +31,8 @@ Status: **0.1.0 beta**. LAN-only. Android 8.0 (API 26) or newer.
 4. Open the app and either tap **Scan QR** to scan the code printed by `phonedeck pair`, tap **Find laptops** to
    pick a laptop that answers on your Wi-Fi, or enter the laptop address (`192.168.0.42:8765`) by hand.
 5. Confirm the laptop when scanning or discovering, then enter or check the 6-digit code and tap **Pair**.
-   Scanning or discovering never pairs on its own.
-
-The app needs a fresh build for the scanner and discovery; the published `0.1.0` APK only has manual entry.
+   Scanning or discovering never pairs on its own. The `0.2.0` APK includes the scanner and discovery; manual entry
+remains available.
 
 ### Updates with Obtainium
 

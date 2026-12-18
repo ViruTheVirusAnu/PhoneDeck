@@ -1,7 +1,7 @@
 # Public Launch Checklist
 
 This checklist records the path from a private repository to a real, installable PhoneDeck app. The repository and
-`android-v0.1.0` are already public; the remaining work is listed at the bottom.
+`android-v0.2.0` are public; the remaining work is listed at the bottom.
 
 ## 1. License (decided: MIT)
 
@@ -45,8 +45,8 @@ The release workflow refuses to publish without them.
 3. Commit, then tag and push:
 
 ```bash
-git tag android-v0.1.0
-git push origin android-v0.1.0
+git tag android-v0.2.0
+git push origin android-v0.2.0
 ```
 
 4. CI publishes a signed APK, AAB and `SHA256SUMS.txt` to the GitHub Release. The workflow also refuses to
@@ -89,16 +89,16 @@ git push origin android-v0.1.0
 
 ## Remaining launch work
 
-The repository is public and `android-v0.1.0` is published. Before calling the launch finished:
+The repository is public and `android-v0.2.0` is published. Before calling the launch finished:
 
 - Confirm the new deck layout on the phone in portrait and landscape, then cut the pending `v2.8.0` server release
   (web-only; no new APK is needed).
-- Install the signed `android-v0.1.0` APK on a real phone and complete the checklist in step 4. The debug APK has
+- Install the signed `android-v0.2.0` APK on a real phone and complete the checklist in step 4. The debug APK has
   been confirmed; the release build and the new deck have not.
 - Back up `~/phonedeck-release.jks`, `~/phonedeck-release-credentials.txt` and `~/phonedeck-release.jks.b64` offline.
   Losing the keystore permanently blocks in-place Android updates.
 - Request an IzzyOnDroid listing (step 7) once the signed release is verified on-device.
-- QR pairing and LAN discovery are implemented in the source tree but are not yet in a published APK; a reviewer
-  demo mode is still missing. Ship a fresh signed APK and verify on-device before calling the launch finished.
+- QR pairing and LAN discovery ship in `android-v0.2.0`; verify them on-device. A reviewer demo mode is still
+  missing before calling the launch finished.
 - Refresh the README screenshots when the deck UI changes; they are captured from the fake-data smoke run and can be
   updated with the `phonedeck-ui-screenshots` CI artifact.

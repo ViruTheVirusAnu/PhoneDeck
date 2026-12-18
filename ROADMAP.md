@@ -77,8 +77,9 @@
 - [x] QR pairing: terminal QR from `phonedeck pair` and in-app camera scanner in the Android app
 - [x] LAN discovery: UDP broadcast search from the Android connect screen
 - [ ] On-device verification of the Deck portrait and Focus landscape layouts
-- [ ] On-device verification of QR scanning and LAN discovery with a fresh Android build
-- [ ] Release the 2.8.0 server tag and Android APK
+- [ ] On-device verification of QR scanning and LAN discovery with the signed `0.2.0` release
+- [x] Release the 2.8.0 server tag
+- [ ] Verify the signed Android `0.2.0` release on-device and update `gh-pages`
 
 ## V3 — Product Architecture
 - [x] Modular backend (thin server, registry/session split)

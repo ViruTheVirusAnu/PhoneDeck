@@ -6,7 +6,7 @@ KDE Connect. Adjust the first line of each post so it sounds like you, not a pre
 Canonical links:
 
 - Repo: <https://github.com/ViruTheVirusAnu/PhoneDeck>
-- Android release: <https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.1.0>
+- Android release: <https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.2.0>
 - Screenshots: `docs/screenshots/`
 - Social images: `marketing/social/`
 - Banners: `marketing/banners/`
@@ -32,8 +32,8 @@ currently in beta.
 
 - Android 8.0+ companion app; the web UI also works in mobile Chrome (Safari is untested).
 - The PC side is Linux (developed on CachyOS, KDE Plasma, Wayland, PipeWire).
-- Pairing: run `phonedeck pair`, then scan the QR (fresh build) or type the address and code. QR pairing and LAN
-  discovery are in the source tree; the published `0.1.0` APK still uses manual entry.
+- Pairing: run `phonedeck pair`, then scan the QR or type the address and code. `0.2.0` adds **Scan QR** and
+  **Find laptops**; manual entry still works.
 - iOS has no companion app; the web UI should work in Safari, but it is untested.
 - Not affiliated with Elgato or Stream Deck.
 
@@ -66,8 +66,8 @@ What works on CachyOS/KDE Wayland:
 The security model is the part I care about: the phone sends button IDs and fixed action descriptors, never shell
 text. Paired devices start with deck-only access; `manage`, `input` and `thermal` are granted from the laptop.
 
-It's beta. Pairing in the published `0.1.0` APK is manual (run `phonedeck pair`, type the address); QR scanning and LAN
-discovery are in the source tree for the next signed APK. Context pages need the optional `kdotool`.
+It's beta. Pairing works by scanning the QR from `phonedeck pair` or discovering laptops on the local network;
+manual address and code entry still work too. Context pages need the optional `kdotool`.
 I'd especially like feedback from other CachyOS/KDE users on the deck layout and audio mixer.
 
 Source, screenshots and the signed APK: https://github.com/ViruTheVirusAnu/PhoneDeck
@@ -112,9 +112,8 @@ phone talks to it over Wi-Fi.
 It is deliberately boring on security: the phone never sends shell text. It sends action IDs, and the laptop checks
 them against its own capabilities and allowlists.
 
-Beta caveats: Linux-only PC side, the published APK still uses manual pairing (QR scan and LAN discovery are in the
-source tree for the next signed APK), KDE/Wayland is the best-supported desktop. The Android app
-is a signed APK; the web UI also runs in Chrome.
+Beta caveats: Linux-only PC side, KDE/Wayland is the best-supported desktop. The Android app is a signed APK with
+QR scanning and LAN discovery; the web UI also runs in Chrome.
 
 Happy to answer questions about the architecture or the audio/telemetry side. Source:
 https://github.com/ViruTheVirusAnu/PhoneDeck
@@ -182,7 +181,7 @@ PC side (required):
 It is beta and the PC side is Linux-only. If you only want to try the UI, the same web app runs in Chrome; the APK
 adds address management and Keystore-backed tokens.
 
-APK: https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.1.0
+APK: https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.2.0
 Source: https://github.com/ViruTheVirusAnu/PhoneDeck
 
 ### r/opensource
@@ -229,8 +228,7 @@ with deck access only; `manage`, `input` and `thermal` are opt-in.
 What's in the beta: 15-key deck with pages and landscape focus mode, PipeWire mixer with scenes, live telemetry, app
 launcher, multi-action macros, soundboard, clipboard bridge, party mode, optional HP fan control.
 
-Caveats: Linux-only server, KDE/Wayland is the best-tested path, the published APK still uses manual pairing
-(QR scan and LAN discovery are built from source for the next signed APK), Android app is a WebView shell. MIT licensed.
+Caveats: Linux-only server, KDE/Wayland is the best-tested path, Android app is a WebView shell. MIT licensed.
 
 Happy to answer questions about the audio/telemetry implementation or the security model.
 
@@ -384,7 +382,7 @@ Chapters:
 06:00 What's next
 
 Repo: https://github.com/ViruTheVirusAnu/PhoneDeck
-APK: https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.1.0
+APK: https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.2.0
 MIT. Beta. Not affiliated with Elgato.
 
 ---

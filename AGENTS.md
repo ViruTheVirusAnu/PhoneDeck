@@ -150,12 +150,10 @@ Load installed skills only when their trigger matches; do not load the whole lib
 
 ## Current state (confirm with `git status` / `git log`; saved 2026-12-18)
 
-- Branch `qr-discovery` from `main` (`ba519c2`): QR pairing + LAN discovery changes are uncommitted (Python
-  encoder/URI/discovery, web `#pair=` prefill, Android scanner/discovery, docs/tests). No commit, push, tag,
-  release, deploy or APK build yet. `AGENTS.md` and `docs/superpowers/` are also untracked; do not commit them
-  without approval.
-- Version remains `2.8.0`; existing `android-v0.1.0` APK predates the QR scanner and discovery and needs a fresh
-  GitHub Actions APK. The `gh-pages` site still advertises v2.7.0 and calls QR/discovery planned; update it only
-  after the branch work lands and with approval.
+- Branch `qr-discovery` from `main` (`ba519c2`): QR pairing + LAN discovery are committed and pushed; the signed
+  Android `0.2.0` release uses `versionCode` 2 / `versionName` `0.2.0`. `docs/superpowers/` remains untracked; do
+  not commit it, `input`, `manage` or `thermal` without approval.
+- Python/hub version remains `2.8.0`. The `gh-pages` site still advertises v2.7.0 and calls QR/discovery planned;
+  update it separately only with approval.
 - On-device verification pending: Deck portrait, Focus landscape, Techno/haptics/keep-screen-on, Party beat
-  haptics, icon upload, IME/`layout-w600dp`, and QR scan/LAN discovery/pairing with a fresh APK.
+  haptics, icon upload, IME/`layout-w600dp`, and QR scan/LAN discovery/pairing with a signed `android-v0.2.0` APK.

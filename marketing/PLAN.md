@@ -25,9 +25,8 @@ Installed + paired
 Star / issue / share
 ```
 
-Fix the weakest step before adding traffic. Right now the weakest step is **install friction**: manual IP entry in the
-published APK and a Linux-only server. Shipping a fresh signed APK with QR pairing/LAN discovery and a demo video that
-shows the whole path are the next steps before adding traffic.
+Fix the weakest step before adding traffic. With `android-v0.2.0`, install friction drops via QR pairing and LAN
+discovery. A demo video showing the full path and a reviewer demo mode are the next steps before adding traffic.
 
 ---
 
@@ -76,7 +75,7 @@ better signal than 100 drive-by upvotes on r/linux.
 
 - [ ] README renders correctly on mobile.
 - [ ] Release page has the APK, checksums and install steps.
-- [ ] `android-v0.1.0` is still the latest Android release.
+- [ ] `android-v0.2.0` is still the latest Android release.
 - [ ] Issues are enabled; the bug form works.
 - [ ] You can answer "why not KDE Connect?" without sounding defensive.
 - [ ] The demo video is under 60 seconds and shows a real tap causing a real change.
@@ -89,8 +88,8 @@ better signal than 100 drive-by upvotes on r/linux.
 - [ ] Submit/refresh the IzzyOnDroid listing.
 - [ ] Add the project to AlternativeTo.
 - [ ] Post a short "what I learned" update with real numbers (stars, downloads, top issues).
-- [ ] Ship one visible improvement from launch feedback (a reviewer demo mode is the remaining candidate; QR
-      pairing and LAN discovery are already in the source tree).
+- [ ] Ship one visible improvement from launch feedback (the reviewer demo mode is the remaining candidate;
+      QR pairing and LAN discovery shipped in `0.2.0`).
 - [ ] Update the README screenshots if the UI changed.
 
 The follow-up post often outperforms the launch post because it has a story and numbers. Do not skip it.

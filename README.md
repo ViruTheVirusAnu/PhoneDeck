@@ -120,9 +120,8 @@ LAN-only and uses the same laptop service, so every feature behaves exactly as i
 The Android overflow menu also has a remembered **Keep screen on** switch for deck use. It only applies while the
 deck is open, is cleared when the app is backgrounded, and needs no wake-lock permission.
 
-The app is currently a beta. QR pairing and LAN discovery are in the source tree and need a fresh Android build
-(via GitHub Actions) before the published APK includes them; a reviewer demo mode is still a future milestone.
-Build, signing and release steps live in [`android/README.md`](android/README.md). For the full
+The app is currently a beta. `0.2.0` adds QR pairing and LAN discovery; a reviewer demo mode is still a future
+milestone. Build, signing and release steps live in [`android/README.md`](android/README.md). For the full
 public-release path see [`LAUNCH.md`](LAUNCH.md); the app's data policy is in [`PRIVACY.md`](PRIVACY.md).
 
 ## Capabilities (least privilege)
