@@ -5,23 +5,36 @@ web UI, so the laptop remains the single source of truth and nothing is sent to 
 
 Status: **0.1.0 beta**. LAN-only. Android 8.0 (API 26) or newer.
 
+> QR pairing and LAN discovery are in this source tree. The published `0.1.0` APK predates them, so build a fresh
+> APK through GitHub Actions (or locally) to use **Scan QR** and **Find laptops**. Manual entry still works on
+> older APKs.
+
 ## What the app does
 
 - Saves multiple laptop addresses and reconnects to the last one at launch.
+- Pairs by scanning the QR code printed by `phonedeck pair` (**Scan QR**) or by choosing a laptop that answers on
+  the local network (**Find laptops**); manual address and code entry remain available.
 - Opens the existing PhoneDeck UI in a locked-down WebView.
 - Keeps the pairing token in the **Android Keystore** (AES-GCM), not in plain app data.
 - Blocks navigation away from the paired laptop and opens external links in the browser.
 - Has a remembered **Keep screen on** switch in the overflow menu while the deck is open. It uses
   `FLAG_KEEP_SCREEN_ON` (no wake-lock permission) and clears when the app is paused or returns to the connect
   screen.
-- Has no analytics, accounts, cloud relay, or camera permission.
+- Has no analytics, accounts, cloud relay, or location, microphone or storage permissions. The only extra
+  permission is `CAMERA`, requested at runtime for optional QR scanning; frames are decoded on-device and never
+  saved or uploaded, and the camera hardware is declared optional in the manifest.
 
 ## Install (no store)
 
 1. Install and start PhoneDeck on the laptop (see the top-level README).
 2. Download the latest APK from the repository's **Releases** page.
 3. Allow installing unknown apps for your browser/file manager when Android asks.
-4. Open the app, enter the laptop address (`192.168.0.42:8765`), and pair with the 6-digit code.
+4. Open the app and either tap **Scan QR** to scan the code printed by `phonedeck pair`, tap **Find laptops** to
+   pick a laptop that answers on your Wi-Fi, or enter the laptop address (`192.168.0.42:8765`) by hand.
+5. Confirm the laptop when scanning or discovering, then enter or check the 6-digit code and tap **Pair**.
+   Scanning or discovering never pairs on its own.
+
+The app needs a fresh build for the scanner and discovery; the published `0.1.0` APK only has manual entry.
 
 ### Updates with Obtainium
 
@@ -91,18 +104,17 @@ workflow also refuses to publish if `versionName` does not match the tag.
 
 ## Current limitations
 
-- Manual laptop address only; no QR scan or automatic discovery yet.
+- QR scanning needs a camera and the `CAMERA` permission; if either is unavailable, use **Find laptops** or
+  manual entry. Discovery needs UDP port 8766 reachable on the local network.
 - Plain HTTP on the LAN, so the app is for trusted home networks. There is no cloud/remote mode.
 - No demo mode yet. Store reviewers need one; Obtainium and IzzyOnDroid users do not.
 - The Android app version is independent of the laptop service version.
 
 ## Next milestones
 
-1. QR pairing (show a QR code in `phonedeck pair`, scan it with the app).
-2. mDNS/NSD discovery on the LAN.
-3. Demo mode with bundled sample data.
-4. Screenshots and store metadata (the MIT license and privacy policy are already in the repository).
-5. Google Play closed testing only if mainstream reach becomes the goal.
+1. Demo mode with bundled sample data.
+2. Screenshots and store metadata (the MIT license and privacy policy are already in the repository).
+3. Google Play closed testing only if mainstream reach becomes the goal.
 
 For the full public-release path, see [`../LAUNCH.md`](../LAUNCH.md). The data policy is in
 [`../PRIVACY.md`](../PRIVACY.md).

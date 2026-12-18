@@ -74,7 +74,10 @@
 - [x] Android keep-screen-on while the deck is open
 - [x] Aura mode: a phone-side live aurora skin that reacts to laptop load and playback
 - [x] App-wide haptic feedback with native Android haptics and a Settings switch
+- [x] QR pairing: terminal QR from `phonedeck pair` and in-app camera scanner in the Android app
+- [x] LAN discovery: UDP broadcast search from the Android connect screen
 - [ ] On-device verification of the Deck portrait and Focus landscape layouts
+- [ ] On-device verification of QR scanning and LAN discovery with a fresh Android build
 - [ ] Release the 2.8.0 server tag and Android APK
 
 ## V3 — Product Architecture
@@ -87,7 +90,7 @@
 ## V4 — Public Application
 - [x] Signed Android APK/AAB release pipeline (GitHub Actions, checksums on `android-v*` tags)
 - [x] Android companion app (beta WebView shell, saved laptops, Keystore tokens)
-- [ ] QR pairing and LAN discovery
+- [x] QR pairing and LAN discovery
 - [ ] Demo mode for store and first-run reviewers
 - [x] MIT license and privacy policy
 - [ ] Store metadata (screenshots, feature graphic, Data Safety form)

@@ -58,7 +58,23 @@ The following security enhancements have been applied to PhoneDeck:
   localStorage in a normal browser.
 - **Locked-down WebView**: JavaScript and DOM storage are enabled for the app, while file/content access is
   disabled, mixed content is refused, and navigation away from the paired laptop opens in the browser instead of
-  the shell. No camera, location, analytics, account, or cloud permission is requested.
+  the shell. The only additional permission is `CAMERA`, requested at runtime for optional QR scanning; camera
+  frames are decoded on-device with ZXing core and never saved or uploaded, and the camera hardware is marked
+  optional in the manifest. There is no location, microphone, storage, analytics, account or cloud permission.
+- **Strict QR pairing**: the Android scanner accepts only a `phonedeck://pair` v1 payload with exact fields
+  `v=1`, a valid host, a port in `1..65535` and a six-ASCII-digit code; unknown schemes, paths, parameters,
+  duplicate query values and malformed fields are rejected. The parsed target must normalize to the same HTTP
+  host and port, the app shows a confirmation dialog naming the laptop, and only then loads the normalized
+  laptop origin with `#pair=<6 digits>`. The web pairing screen consumes only that exact fragment, fills the
+  existing `#pair-code` input, removes the fragment with `history.replaceState` before connecting, and never
+  auto-submits; an already-paired phone ignores the fragment. The pairing fragment is never sent in HTTP
+  requests, and QR payloads/pairing codes are not logged.
+- **Secret-free LAN discovery**: the laptop's UDP responder listens on port `8766` (overridden by
+  `PHONEDECK_DISCOVERY_PORT`; `0` disables it) in a daemon thread. It ignores malformed, oversized,
+  wrong-version and extra-field probes as well as non-private/non-loopback/non-link-local peers. Replies contain
+  only `phonedeck`, `v`, cleaned `name`, `port`, `protocol` and `version` — never pairing codes, tokens, device
+  lists, configuration, paths or usernames beyond the configured display name. Discovery never pairs, connects or
+  changes state, and a bind failure logs a warning without stopping the HTTP service.
 - **LAN-only transport**: the app serves the laptop over private-network HTTP, so cleartext is enabled. It is not
   a remote-access client; use WireGuard or Tailscale separately if you need that.
 - **Release signing**: CI signs release builds from GitHub Actions secrets. The keystore and passwords must never
@@ -99,6 +115,11 @@ When adding features, refactoring, or generating code for PhoneDeck, **all futur
 9. **The Android Bridge Stays Origin-Scoped**:
    `PhoneDeckNative` may only read, write or clear the token for the laptop origin currently loaded in the
    WebView. Never add bridge methods that expose arbitrary storage, files, other origins, or shell access.
+10. **QR and Discovery Stay Confirmation-Only and Secret-Free**:
+    A scanned QR or discovered laptop may only offer an address and (for QR) prefill the one-time code; the user
+    must still confirm the laptop and tap **Pair** in the web pairing screen. Discovery responses never include
+    pairing codes, tokens, device lists, configuration or paths, and the web screen must remove the `#pair=`
+    fragment with `history.replaceState` before connecting without ever auto-submitting.
 
 ---
 

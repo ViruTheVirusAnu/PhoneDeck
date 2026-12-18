@@ -9,6 +9,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 ANDROID = REPO_ROOT / "android"
 APP = ANDROID / "app" / "src" / "main"
 WORKFLOW = REPO_ROOT / ".github" / "workflows" / "android.yml"
+ANDROID_NS = "{http://schemas.android.com/apk/res/android}"
+
+
+def ordered_ids(path):
+    tree = ET.parse(path)
+    return [el.attrib[ANDROID_NS + "id"] for el in tree.iter() if ANDROID_NS + "id" in el.attrib]
 
 
 class AndroidShellTests(unittest.TestCase):
@@ -57,7 +63,73 @@ class AndroidShellTests(unittest.TestCase):
         self.assertIn('android.permission.INTERNET', self.manifest)
         self.assertIn('android:usesCleartextTraffic="true"', self.manifest)
         self.assertIn('android:networkSecurityConfig="@xml/network_security_config"', self.manifest)
-        self.assertNotIn('android.permission.CAMERA', self.manifest)
+
+    def test_camera_permission_is_optional_feature_and_scanner_is_private(self):
+        self.assertIn('android.permission.CAMERA', self.manifest)
+        self.assertIn('android.hardware.camera', self.manifest)
+        self.assertIn('android:required="false"', self.manifest)
+        self.assertIn('android:name=".QrScanActivity"', self.manifest)
+        self.assertIn('android:exported="false"', self.manifest)
+        for perm in ('ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'RECORD_AUDIO',
+                     'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE'):
+            self.assertNotIn(perm, self.manifest)
+
+    def test_gradle_adds_only_approved_camera_and_zxing_libraries(self):
+        for dep in ("androidx.camera:camera-core:1.4.1", "androidx.camera:camera-camera2:1.4.1",
+                    "androidx.camera:camera-lifecycle:1.4.1", "androidx.camera:camera-view:1.4.1",
+                    "com.google.zxing:core:3.5.3"):
+            self.assertIn(dep, self.gradle)
+        self.assertNotIn("play-services", self.gradle)
+        self.assertNotIn("mlkit", self.gradle)
+
+    def test_qr_scanner_requests_permission_decodes_qr_and_cleans_up(self):
+        scan = (APP / "java" / "io" / "github" / "viruthevirusanu" / "phonedeck" / "QrScanActivity.kt").read_text(encoding="utf-8")
+        for token in ("registerForActivityResult", "Manifest.permission.CAMERA", "PreviewView",
+                      "ProcessCameraProvider", "ImageAnalysis", "MultiFormatReader",
+                      "BarcodeFormat.QR_CODE", "HybridBinarizer", "PlanarYUVLuminanceSource",
+                      "EXTRA_PAYLOAD", "unbindAll", "shutdown", "releaseCamera()",
+                      "@OptIn(ExperimentalGetImage::class)", "finish()"):
+            self.assertIn(token, scan)
+        self.assertNotIn("FileOutputStream", scan)
+        self.assertNotIn("http", scan.lower())
+        self.assertIn("scan_permission_denied", self.strings)
+        self.assertIn("scan_cancel", self.strings)
+        self.assertIn("scan_instruction", self.strings)
+
+    def test_pairing_qr_parser_is_strict_and_stays_on_laptop_origin(self):
+        kt = (APP / "java" / "io" / "github" / "viruthevirusanu" / "phonedeck" / "PairingQr.kt").read_text(encoding="utf-8")
+        for token in ('"phonedeck"', '"pair"', "v", "Regex", "port", "code", "normalize"):
+            self.assertIn(token, kt)
+        self.assertIn("parsePairingQr", self.activity)
+        self.assertIn("#pair=$", self.activity)
+        self.assertIn("AlertDialog", self.activity)
+        self.assertIn("pair_with_laptop_title", self.activity)
+
+    def test_connect_screen_has_scan_and_discovery_controls_in_both_layouts(self):
+        base_ids = ordered_ids(APP / "res" / "layout" / "activity_main.xml")
+        wide_ids = ordered_ids(APP / "res" / "layout-w600dp" / "activity_main.xml")
+        self.assertEqual(base_ids, wide_ids)
+        for new_id in ("@+id/scan_qr_button", "@+id/discover_button",
+                       "@+id/discovery_status", "@+id/discovered_hosts"):
+            self.assertIn(new_id, base_ids)
+        for string in ("scan_qr", "find_laptops", "searching_laptops", "no_laptops_found",
+                       "discovered_laptops", "invalid_qr_title", "pair_with_laptop_message"):
+            self.assertIn(f'name="{string}"', self.strings)
+        self.assertIn('android:accessibilityLiveRegion="polite"', (APP / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8"))
+
+    def test_android_discovery_uses_udp_broadcast_with_timeout_and_no_extra_permissions(self):
+        disc = (APP / "java" / "io" / "github" / "viruthevirusanu" / "phonedeck" / "LanDiscovery.kt").read_text(encoding="utf-8")
+        for token in ("DatagramSocket", "broadcast = true", "255.255.255.255", "8766",
+                      "JSONObject", "1500", "soTimeout", "use {",
+                      'cleaned.ifEmpty { "PhoneDeck" }', "32..126"):
+            self.assertIn(token, disc)
+        self.assertIn("LanDiscovery", self.activity)
+        self.assertIn("discoverButton", self.activity)
+        self.assertIn("setOnClickListener", self.activity)
+        self.assertIn("DiscoveredLaptop", self.activity)
+        # Discovery addresses are only connected after the user taps a result row.
+        self.assertIn("renderDiscoveredHosts", self.activity)
+        self.assertIn("remember = true", self.activity)
 
     def test_tokens_use_android_keystore(self):
         self.assertIn('"AndroidKeyStore"', self.token_store)

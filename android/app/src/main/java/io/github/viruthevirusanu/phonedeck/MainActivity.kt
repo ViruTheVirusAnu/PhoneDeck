@@ -25,6 +25,7 @@ import android.widget.LinearLayout
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -47,6 +48,32 @@ class MainActivity : AppCompatActivity() {
 
     private var connected = false
     private var keepAwake = false
+    private var discoveryGeneration = 0
+    private var discoveryRunning = false
+
+    private val qrScanLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+            if (result.resultCode != RESULT_OK) return@registerForActivityResult
+            val payload = result.data?.getStringExtra(QrScanActivity.EXTRA_PAYLOAD)
+                ?: return@registerForActivityResult
+            val offer = parsePairingQr(payload)
+            if (offer == null) {
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.invalid_qr_title)
+                    .setMessage(R.string.invalid_qr_message)
+                    .setPositiveButton(R.string.ok, null)
+                    .show()
+            } else {
+                AlertDialog.Builder(this)
+                    .setTitle(R.string.pair_with_laptop_title)
+                    .setMessage(getString(R.string.pair_with_laptop_message, offer.target.hostKey))
+                    .setPositiveButton(R.string.pair_continue) { _, _ ->
+                        connect(offer.target, remember = true, pairingCode = offer.code)
+                    }
+                    .setNegativeButton(R.string.cancel, null)
+                    .show()
+            }
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -123,6 +150,10 @@ class MainActivity : AppCompatActivity() {
             b.webview.reload()
         }
         b.changeLaptopButton.setOnClickListener { showConnect() }
+        b.scanQrButton.setOnClickListener {
+            qrScanLauncher.launch(Intent(this, QrScanActivity::class.java))
+        }
+        b.discoverButton.setOnClickListener { startDiscovery() }
         renderSavedHosts()
     }
 
@@ -145,7 +176,7 @@ class MainActivity : AppCompatActivity() {
         connect(target, remember)
     }
 
-    private fun connect(target: Target, remember: Boolean) {
+    private fun connect(target: Target, remember: Boolean, pairingCode: String? = null) {
         currentHostKey = target.hostKey
         connected = true
         if (remember) hosts.remember(target.origin)
@@ -153,7 +184,7 @@ class MainActivity : AppCompatActivity() {
         showWeb()
         b.toolbar.title = target.hostKey
         b.toolbar.subtitle = getString(R.string.app_name)
-        b.webview.loadUrl(target.url)
+        b.webview.loadUrl(target.url + (pairingCode?.let { "#pair=$it" } ?: ""))
     }
 
     private fun showWeb() {
@@ -172,12 +203,67 @@ class MainActivity : AppCompatActivity() {
         b.toolbar.title = getString(R.string.app_name)
         b.toolbar.subtitle = getString(R.string.android_app)
         b.connectError.text = ""
+        b.discoveredHosts.removeAllViews()
+        b.discoveredHosts.visibility = View.GONE
+        b.discoveryStatus.text = ""
+        b.discoveryStatus.visibility = View.GONE
+        b.discoverButton.isEnabled = true
+        discoveryRunning = false
+        discoveryGeneration++
         if (b.hostInput.text.isNullOrBlank()) {
             hosts.lastHost()?.let { b.hostInput.setText(it) }
         }
         renderSavedHosts()
         b.hostInput.requestFocus()
         invalidateOptionsMenu()
+    }
+
+    private fun startDiscovery() {
+        if (discoveryRunning) return
+        discoveryRunning = true
+        val generation = ++discoveryGeneration
+        b.discoverButton.isEnabled = false
+        b.discoveryStatus.visibility = View.VISIBLE
+        b.discoveryStatus.text = getString(R.string.searching_laptops)
+        b.discoveredHosts.removeAllViews()
+        b.discoveredHosts.visibility = View.GONE
+
+        Thread {
+            val found = LanDiscovery().discover()
+            runOnUiThread {
+                if (generation != discoveryGeneration || isFinishing || isDestroyed) {
+                    return@runOnUiThread
+                }
+                discoveryRunning = false
+                b.discoverButton.isEnabled = true
+                renderDiscoveredHosts(found)
+            }
+        }.start()
+    }
+
+    private fun renderDiscoveredHosts(laptops: List<DiscoveredLaptop>) {
+        b.discoveredHosts.removeAllViews()
+        if (laptops.isEmpty()) {
+            b.discoveryStatus.text = getString(R.string.no_laptops_found)
+            b.discoveryStatus.visibility = View.VISIBLE
+            b.discoveredHosts.visibility = View.GONE
+            return
+        }
+        b.discoveryStatus.text = getString(R.string.discovered_laptops, laptops.size)
+        b.discoveryStatus.visibility = View.VISIBLE
+        b.discoveredHosts.visibility = View.VISIBLE
+        for (laptop in laptops) {
+            val row = Button(this).apply {
+                text = laptop.displayLabel
+                isAllCaps = false
+                setOnClickListener { connect(laptop.origin, remember = true) }
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
+            b.discoveredHosts.addView(row)
+        }
     }
 
     private fun renderSavedHosts() {
@@ -243,51 +329,6 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             true
         }
-    }
-
-    private fun hostKeyOf(url: String?): String {
-        val uri = try {
-            Uri.parse(url ?: return "")
-        } catch (_: Exception) {
-            return ""
-        }
-        val host = uri.host ?: return ""
-        val scheme = uri.scheme?.lowercase()
-        val port = when {
-            uri.port != -1 -> uri.port
-            scheme == "https" -> 443
-            else -> 80
-        }
-        return if ((scheme == "https" && port == 443) || (scheme == "http" && port == 80)) {
-            host
-        } else {
-            "$host:$port"
-        }
-    }
-
-    private fun normalize(raw: String): Target? {
-        var text = raw.trim()
-        if (text.isEmpty()) return null
-        val lower = text.lowercase()
-        if (lower.contains("://") && !lower.startsWith("http://") && !lower.startsWith("https://")) return null
-        if (!lower.startsWith("http://") && !lower.startsWith("https://")) text = "http://$text"
-
-        val uri = try {
-            Uri.parse(text)
-        } catch (_: Exception) {
-            return null
-        }
-        val scheme = uri.scheme?.lowercase() ?: return null
-        if (scheme != "http" && scheme != "https") return null
-        val host = uri.host?.trim()?.lowercase() ?: return null
-        if (host.isEmpty()) return null
-        val port = when {
-            uri.port != -1 -> uri.port
-            scheme == "https" -> 443
-            else -> DEFAULT_PORT
-        }
-        if (port !in 1..65535) return null
-        return Target(scheme, host, port)
     }
 
     private fun applySystemBarInsets() {
@@ -362,6 +403,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        discoveryGeneration++
+        discoveryRunning = false
         b.webview.destroy()
         super.onDestroy()
     }
@@ -437,28 +480,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private data class Target(val scheme: String, val host: String, val port: Int) {
-        private val defaultPort: Boolean
-            get() = (scheme == "https" && port == 443) || (scheme == "http" && port == 80)
-
-        /** Stable per-laptop key for token storage; Uri.host drops the brackets of an IPv6 literal. */
-        val hostKey: String
-            get() = if (defaultPort) host else "$host:$port"
-
-        /** Authority for URLs, where an IPv6 literal must stay bracketed. */
-        private val authority: String
-            get() = if (host.contains(':')) "[$host]" else host
-
-        val origin: String
-            get() = if (defaultPort) "$scheme://$authority" else "$scheme://$authority:$port"
-
-        val url: String
-            get() = "$origin/"
-    }
-
     private companion object {
         const val BRIDGE = "PhoneDeckNative"
-        const val DEFAULT_PORT = 8765
         const val PREFS = "phonedeck"
         const val KEY_KEEP_AWAKE = "keep_screen_on"
     }

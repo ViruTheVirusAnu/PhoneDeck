@@ -25,8 +25,9 @@ Installed + paired
 Star / issue / share
 ```
 
-Fix the weakest step before adding traffic. Right now the weakest step is **install friction**: manual IP entry and a
-Linux-only server. The demo video has to show the whole path, not just the deck.
+Fix the weakest step before adding traffic. Right now the weakest step is **install friction**: manual IP entry in the
+published APK and a Linux-only server. Shipping a fresh signed APK with QR pairing/LAN discovery and a demo video that
+shows the whole path are the next steps before adding traffic.
 
 ---
 
@@ -88,7 +89,8 @@ better signal than 100 drive-by upvotes on r/linux.
 - [ ] Submit/refresh the IzzyOnDroid listing.
 - [ ] Add the project to AlternativeTo.
 - [ ] Post a short "what I learned" update with real numbers (stars, downloads, top issues).
-- [ ] Ship one visible improvement from launch feedback (QR pairing or a reviewer demo mode are the best candidates).
+- [ ] Ship one visible improvement from launch feedback (a reviewer demo mode is the remaining candidate; QR
+      pairing and LAN discovery are already in the source tree).
 - [ ] Update the README screenshots if the UI changed.
 
 The follow-up post often outperforms the launch post because it has a story and numbers. Do not skip it.
@@ -155,7 +157,7 @@ Keep a simple sheet. Weekly is enough.
 | "This is just KDE Connect" | Explain the dedicated-deck use case; don't attack KDE Connect |
 | "Stream Deck trademark" | Use "Stream Deck-style" descriptively; never in the name or logo |
 | Existing company named Phonedeck | Check USPTO/EUIPO/UKIPO classes 9 and 42 before paid promotion; keep the project non-commercial; rename if a mark exists |
-| Install friction kills conversions | Demo video shows the full path; add QR pairing and a demo mode next |
+| Install friction kills conversions | Demo video shows the full path; ship a fresh APK with QR pairing/LAN discovery and add a demo mode |
 | Beta bugs hit front page | Test the release APK and the laptop installer before launch; have a rollback path |
 | Security questions | Link `SECURITY.md`; explain capabilities and fixed descriptors plainly |
 | Creator silence | Personalize 5–10 emails; offer a test key and a 20-second clip, not a press release |

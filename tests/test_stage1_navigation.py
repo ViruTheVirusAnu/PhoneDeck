@@ -377,6 +377,16 @@ class TestStage1Navigation(unittest.TestCase):
         self.assertIn("window.visualViewport?.addEventListener(\"resize\", onViewportResize)", self.party_js)
         self.assertIn("window.visualViewport?.removeEventListener(\"resize\", onViewportResize)", self.party_js)
 
+    def test_pairing_screen_accepts_scanned_code_fragment_without_auto_pair(self):
+        self.assertIn("const PAIR_HASH_RE = /^#pair=(\\d{6})$/;", self.main_js)
+        self.assertIn("history.replaceState(null, \"\", location.pathname + location.search)", self.main_js)
+        self.assertIn("#pair-code", self.main_js)
+        self.assertIn("initialPairCode", self.main_js)
+        match = re.search(r"(?s)if \(conn\.token\(\)\) startApp\(\); else \{.*?initialPairCode.*?\}",
+                          self.main_js)
+        self.assertIsNotNone(match, "pair fragment must only prefill when unpaired")
+        self.assertNotIn("doPair()", match.group(0))
+
     def test_config_schema_remains_unmodified(self):
         # Invariant 5: No Config Schema Increment (schema version 2)
         from phonedeck import migrations

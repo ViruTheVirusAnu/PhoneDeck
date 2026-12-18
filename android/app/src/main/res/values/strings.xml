@@ -23,4 +23,19 @@
     <string name="about_body">PhoneDeck Android companion %1$s\n\nPhoneDeck runs on your laptop and stays on your local Wi-Fi. The app does not use accounts or a cloud service.</string>
     <string name="ok">OK</string>
     <string name="android_app">Android app</string>
+    <string name="scan_qr">Scan QR code</string>
+    <string name="scan_instruction">Point the camera at the QR code shown by phonedeck pair.</string>
+    <string name="scan_permission_denied">Camera access is needed to scan the pairing QR code. You can still enter the address and code by hand.</string>
+    <string name="scan_camera_error">The camera could not start. Enter the address and code by hand.</string>
+    <string name="scan_cancel">Cancel</string>
+    <string name="invalid_qr_title">Invalid QR code</string>
+    <string name="invalid_qr_message">That QR code is not a PhoneDeck pairing code.</string>
+    <string name="pair_with_laptop_title">Pair with this laptop?</string>
+    <string name="pair_with_laptop_message">Connect to %1$s and fill in its one-time pairing code? You will still tap Pair on the phone.</string>
+    <string name="pair_continue">Continue</string>
+    <string name="cancel">Cancel</string>
+    <string name="find_laptops">Find laptops</string>
+    <string name="searching_laptops">Searching your Wi-Fi…</string>
+    <string name="no_laptops_found">No laptops answered. Use Scan QR or enter the address by hand.</string>
+    <string name="discovered_laptops">Laptops found (%1$d)</string>
 </resources>

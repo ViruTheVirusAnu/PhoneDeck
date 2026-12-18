@@ -87,17 +87,19 @@ Run each command in a terminal in this folder. Fish is fine; the scripts run und
 | `sudo pacman -S --needed playerctl wl-clipboard` | Installs MPRIS control and (optionally) Wayland clipboard tools. | Nothing to do, or a short install. |
 | `sudo pacman -S --needed kdotool` (optional) | Enables context pages to detect the focused app on KDE Wayland. Without it, page triggers stay manual. | `kdotool` on your PATH. |
 | `bash install.sh` | Stages the app, installs pinned dependencies in a private venv, installs the user service, starts it, and (on HP laptops) asks for sudo once to install the optional fan helper. Rolls back automatically on failure. | "PhoneDeck is running." |
-| `phonedeck pair` | Asks the running service for a one-time 6-digit code. | A code and the phone address. |
+| `phonedeck pair` | Asks the running service for a one-time 6-digit code and prints a QR code. | A terminal QR code, the one-time code and the phone address. |
 
 If `phonedeck` is not found in Fish: `fish_add_path ~/.local/bin`
 
 ## Pair the phone
 
 1. Phone and laptop on the same Wi-Fi.
-2. On the laptop run `phonedeck pair`.
-3. Open the printed address (for example `http://192.168.1.23:8765`) in Chrome on the phone, or install the
-   Android app below and enter the address there.
-4. Enter the code. The phone stays paired until you unpair it or the laptop revokes it.
+2. On the laptop run `phonedeck pair`. It prints a QR code, the phone address and a one-time 6-digit code.
+3. In the Android app below, tap **Scan QR** and scan the terminal QR, or tap **Find laptops** to pick this
+   laptop from the local network. To pair from Chrome, open the printed address (for example
+   `http://192.168.1.23:8765`) on the phone, or install the Android app and enter the address by hand.
+4. Enter the code (the Android app prefills it from the QR) and tap **Pair**. Scanning or discovering a laptop
+   never pairs on its own. The phone stays paired until you unpair it or the laptop revokes it.
 
 Tip: Chrome menu, then "Add to Home screen". Settings has a full-screen toggle.
 
@@ -107,6 +109,9 @@ PhoneDeck also has an installable Android companion (Kotlin WebView shell, Andro
 addresses, reconnects to the last one at launch, and keeps the pairing token in the Android Keystore. It is still
 LAN-only and uses the same laptop service, so every feature behaves exactly as it does in Chrome.
 
+- Pair by scanning the QR printed by `phonedeck pair` (**Scan QR**), or pick a laptop found on the local
+  network (**Find laptops**); manual address and code entry still work. QR scanning asks for the `CAMERA`
+  permission and decodes only on the phone; no photo is saved or uploaded.
 - Download the APK from the repository's **Releases** page (Android releases use `android-v*` tags).
 - Add `https://github.com/ViruTheVirusAnu/PhoneDeck` to [Obtainium](https://github.com/ImranR98/Obtainium) for
   automatic APK updates.
@@ -115,8 +120,9 @@ LAN-only and uses the same laptop service, so every feature behaves exactly as i
 The Android overflow menu also has a remembered **Keep screen on** switch for deck use. It only applies while the
 deck is open, is cleared when the app is backgrounded, and needs no wake-lock permission.
 
-The app is currently a beta with manual address entry; QR pairing, LAN discovery and a reviewer demo mode are the
-next milestones. Build, signing and release steps live in [`android/README.md`](android/README.md). For the full
+The app is currently a beta. QR pairing and LAN discovery are in the source tree and need a fresh Android build
+(via GitHub Actions) before the published APK includes them; a reviewer demo mode is still a future milestone.
+Build, signing and release steps live in [`android/README.md`](android/README.md). For the full
 public-release path see [`LAUNCH.md`](LAUNCH.md); the app's data policy is in [`PRIVACY.md`](PRIVACY.md).
 
 ## Capabilities (least privilege)
@@ -226,6 +232,15 @@ already-connected phone; there is no need to re-pair.
   are ignored so a remote client cannot spoof a loopback address and reach the local admin API.
 * Pairing: one-time code, 5-minute expiry, rate limited per IP and globally, burned after repeated wrong guesses.
   Only a SHA-256 hash of each token is stored, in a `0600` file.
+* QR pairing uses a strict `phonedeck://pair?v=1&host=…&port=…&code=…` payload. The Android app validates the
+  host, port and six-digit code, shows the laptop address for confirmation, and only loads the normalized
+  laptop origin with the code in the `#pair=<6 digits>` fragment. The web pairing screen prefills the code,
+  removes the fragment with `history.replaceState`, and still waits for an explicit **Pair** tap. The fragment
+  is never sent in HTTP requests and is never auto-submitted.
+* LAN discovery is a UDP responder on port `8766` (override with `PHONEDECK_DISCOVERY_PORT`; `0` disables it)
+  that answers only valid v1 probes from private, loopback or link-local peers. Replies contain only the
+  display name, server port, protocol and version — never pairing codes, tokens, device lists, paths or
+  configuration. Discovery and QR scanning never auto-connect or auto-pair.
 * The phone can only trigger fixed actions and entries in your allowlists. All command lines live on the laptop.
   No `shell=True`, `os.system` or interpolated command strings anywhere in the backend.
 * "Ask before running" is enforced for every path into an action (button press, direct message or macro), not just
@@ -257,6 +272,7 @@ Check which one is active: `systemctl is-active ufw firewalld`
 | Service will not start | `journalctl --user -u phonedeck -n 40`. A config error names the file and the problem. |
 | Phone cannot open the page | Same Wi-Fi? Router "client isolation" off? Firewall step above. `phonedeck url` shows the address. |
 | "Not paired" or pairing code rejected | Run `phonedeck pair` again; codes work once and expire in 5 minutes. |
+| "Find laptops" finds nothing | Both devices must be on the same Wi-Fi and UDP port 8766 must reach the laptop; allow it in the laptop firewall, or use **Scan QR** / enter the address by hand. Set `PHONEDECK_DISCOVERY_PORT=0` to disable discovery. |
 | Music buttons say no player | Start Spotify first. `playerctl -l` should list it. |
 | Volume does nothing | `wpctl get-volume @DEFAULT_AUDIO_SINK@` should print a number. |
 | Audio card has no output devices | `wpctl status` must list a **Sinks** section. `wpctl set-default <id>` switches it; `wpctl` comes from `wireplumber`. |
@@ -280,7 +296,7 @@ Check which one is active: `systemctl is-active ufw firewalld`
 
 ## Tests and development
 
-* `python3 -m unittest discover -s tests -v` — no network needed (340 tests).
+* `python3 -m unittest discover -s tests -v` — no network needed (369 tests).
 * `bash scripts/test_install.sh` — installer rollback self-test with fake `systemctl`.
 * Browser smoke test: `python3 tests/browser/smoke_ui.py` (needs `pip install -r requirements-dev.txt` and
   `playwright install chromium`). The older `tests/browser/ui_suite.py` files target the pre-2.4 UI and are legacy.

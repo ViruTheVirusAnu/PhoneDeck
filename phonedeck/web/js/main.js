@@ -98,6 +98,14 @@ setInterval(() => {
 }, 1000);
 
 /* ---------- pairing + start-up ---------- */
+const PAIR_HASH_RE = /^#pair=(\d{6})$/;
+const initialPairCode = (() => {
+  const match = PAIR_HASH_RE.exec(location.hash);
+  if (!match) return "";
+  history.replaceState(null, "", location.pathname + location.search);
+  return match[1];
+})();
+
 function showPair(message) {
   const appEl = $("#app");
   if (appEl) appEl.hidden = true;
@@ -158,4 +166,10 @@ initAura();
 initTechno();
 for (const init of [initDashboard, initDeck, initApps, initTools, initSettings]) init();
 updateChrome();
-if (conn.token()) startApp(); else showPair();
+if (conn.token()) startApp(); else {
+  showPair();
+  if (initialPairCode) {
+    const codeInput = $("#pair-code");
+    if (codeInput) codeInput.value = initialPairCode;
+  }
+}

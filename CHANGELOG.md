@@ -4,7 +4,24 @@ All notable changes to PhoneDeck will be documented here.
 
 ## [Unreleased]
 
+### Added
+- **QR pairing.** `phonedeck pair` now prints a terminal QR code above the existing one-time code and address.
+  The payload `phonedeck://pair?v=1&host=...&port=...&code=...` is encoded by a self-contained pure-Python QR
+  encoder (byte mode, error-correction level M, versions 1–6, no new Python dependency). The Android connect
+  screen adds **Scan QR** using CameraX `1.4.1` and ZXing core `3.5.3` with an optional `CAMERA` permission and
+  on-device decoding. A scanned payload is validated strictly, confirmed with the laptop address, then loaded as
+  the normalized laptop origin with `#pair=<code>`; the web pairing screen prefills the code, removes the
+  fragment with `history.replaceState`, and still requires an explicit **Pair** tap. Manual entry is unchanged.
+- **LAN discovery.** The laptop runs a standard-library UDP responder on port `8766` (override with
+  `PHONEDECK_DISCOVERY_PORT`; `0` disables it) that answers only valid probes from local private peers. The
+  Android connect screen adds **Find laptops**, lists discovered laptops, and connects only after the user taps
+  one. Replies contain only the display name, port, protocol and version — never pairing codes, tokens, device
+  lists or configuration. The Android scanner and discovery need a fresh Android build.
+
 ### Changed
+- The web pairing screen reads only an exact `#pair=<6 digits>` fragment, prefills the one-time code and removes
+  the fragment with `history.replaceState` before connecting, without ever auto-submitting or sending the
+  fragment in HTTP requests. Manual entry and the existing pairing flow are unchanged.
 - **Adaptive shell from fold-cover phones to desktops.** The UI now fits screens from 280 px wide: compact
   controls, a truncated brand and a five-button bottom nav keep small phones overflow-free, while short landscape
   windows switch to a left navigation rail and spacious screens widen Settings, Tools and Apps. Settings keeps its

@@ -1,6 +1,6 @@
 # PhoneDeck Privacy Policy
 
-Effective date: 2026-12-01
+Effective date: 2026-12-18
 
 PhoneDeck is a local-network control panel. The Android app and the laptop service are designed to keep your data
 on your own devices.
@@ -27,11 +27,16 @@ On your laptop, the PhoneDeck service stores:
 The phone talks directly to the laptop address you enter over your local network. It does not use a relay, a
 third-party server, or the public internet. PhoneDeck intentionally refuses non-private addresses.
 
+For LAN discovery, the Android app sends a small UDP broadcast probe and the laptop replies only to local peers
+with its display name, HTTP port, protocol and version. Discovery traffic never contains pairing codes, tokens,
+device lists or configuration.
+
 ## Permissions
 
-The Android app requests network access only. It does not request camera, microphone, location, contacts, or
-storage access. Optional laptop features (clipboard, fan control, app management) are separately permissioned on
-the laptop and are off by default.
+The Android app requests network access and an optional `CAMERA` permission. The camera is used only when you tap
+**Scan QR** to decode a pairing QR code on-device; no photo or video is saved, streamed or uploaded. The app does
+not request microphone, location, contacts or storage access. Optional laptop features (clipboard, fan control,
+app management) are separately permissioned on the laptop and are off by default.
 
 ## Removing your data
 

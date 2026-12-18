@@ -98,7 +98,7 @@ The repository is public and `android-v0.1.0` is published. Before calling the l
 - Back up `~/phonedeck-release.jks`, `~/phonedeck-release-credentials.txt` and `~/phonedeck-release.jks.b64` offline.
   Losing the keystore permanently blocks in-place Android updates.
 - Request an IzzyOnDroid listing (step 7) once the signed release is verified on-device.
-- No QR pairing, LAN discovery, or demo mode yet. These are not blockers for Obtainium, but they are for a polished
-  store listing.
+- QR pairing and LAN discovery are implemented in the source tree but are not yet in a published APK; a reviewer
+  demo mode is still missing. Ship a fresh signed APK and verify on-device before calling the launch finished.
 - Refresh the README screenshots when the deck UI changes; they are captured from the fake-data smoke run and can be
   updated with the `phonedeck-ui-screenshots` CI artifact.

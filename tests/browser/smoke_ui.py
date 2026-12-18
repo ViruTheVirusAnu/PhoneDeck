@@ -300,6 +300,7 @@ esac
     env = {**os.environ, "XDG_CONFIG_HOME": tmp.name, "PHONEDECK_HOST": "127.0.0.1",
            "PHONEDECK_PORT": str(PORT), "PHONEDECK_LOG_LEVEL": "ERROR",
            "PHONEDECK_HOST_NAME": "Studio-PC",
+           "PHONEDECK_DISCOVERY_PORT": "0",
            "PHONEDECK_FAKE_PW": str(pw_state),
            "PHONEDECK_FAKE_DEFAULT": str(default_sink),
            "PHONEDECK_FAN_HELPER": str(bin_dir / "phonedeck-fan"),
@@ -1347,6 +1348,22 @@ esac
                 assert pair_page.locator("#pair-code").is_visible() and pair_page.locator("#pair-code").is_enabled()
                 assert pair_page.locator("#pair-go").is_visible() and pair_page.locator("#pair-go").is_enabled()
                 pair_ctx.close()
+
+            # A scanned pairing code arrives only in the URL fragment, is prefilled, and is removed.
+            scanned_code = call("POST", "/api/local/pairing-code", {}, local)["code"]
+            scan_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+            scan_page = scan_ctx.new_page()
+            scan_page.on("console", lambda m: errors.append(f"scan-console:{m.type}:{m.text}")
+                         if m.type == "error" else None)
+            scan_page.on("pageerror", lambda e: errors.append(f"scan-pageerror:{e}"))
+            scan_page.goto(f"{BASE}/#pair={scanned_code}", wait_until="networkidle")
+            scan_page.wait_for_selector("#pair:not([hidden])", timeout=10000)
+            assert scan_page.input_value("#pair-code") == scanned_code
+            assert scan_page.evaluate("() => location.search + location.hash") == ""
+            scan_page.click("#pair-go")
+            scan_page.wait_for_selector("#screen-dashboard:not([hidden])", timeout=10000)
+            assert scan_page.evaluate("() => localStorage.getItem('phonedeck.token')")
+            scan_ctx.close()
 
             assert not errors, "browser errors: " + "; ".join(errors)
             browser.close()

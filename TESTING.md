@@ -11,7 +11,8 @@ From the project root:
 python3 -m unittest discover -s tests -v
 ```
 
-Expected: **302 tests, OK**. To run a single file directly, use `python3 -m unittest tests.test_hardening -v`.
+Expected: **369 tests, OK**. To run a single file directly, use `.venv/bin/python -m unittest tests.test_hardening -v`
+(or `python3 -m unittest tests.test_hardening -v` in an environment with `requirements.txt` installed).
 
 What is covered:
 

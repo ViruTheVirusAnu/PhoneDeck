@@ -79,6 +79,7 @@ esac
     env = {**os.environ, "XDG_CONFIG_HOME": tmp.name, "PHONEDECK_HOST": "127.0.0.1",
            "PHONEDECK_PORT": str(smoke.PORT), "PHONEDECK_LOG_LEVEL": "ERROR",
            "PHONEDECK_HOST_NAME": "Studio-PC",
+           "PHONEDECK_DISCOVERY_PORT": "0",
            "PHONEDECK_FAKE_PW": str(pw_state),
            "PHONEDECK_FAKE_DEFAULT": str(default_sink),
            "PHONEDECK_FAN_HELPER": str(bin_dir / "phonedeck-fan"),

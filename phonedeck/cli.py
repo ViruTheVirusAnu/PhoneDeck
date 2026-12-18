@@ -7,7 +7,9 @@ import urllib.parse
 import urllib.request
 
 from . import config as cfgmod
+from . import qr
 from .__main__ import lan_ip
+from .pairing import pairing_uri
 
 
 def _port():
@@ -55,8 +57,11 @@ def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "pair":
         data = _call("POST", "/api/local/pairing-code")
+        host, port = lan_ip(), _port()
+        print(qr.render_terminal(pairing_uri(host, port, data["code"])))
+        print("  Scan this QR with the PhoneDeck Android app, or enter the code by hand.")
         print(f"\n  Pairing code:  {data['code']}\n")
-        print(f"  On your phone open  http://{lan_ip()}:{_port()}  and enter the code.")
+        print(f"  On your phone open  http://{host}:{port}  and enter the code.")
         print(f"  It works once and expires in {data['expires_in'] // 60} minutes.\n")
     elif cmd == "url":
         print(f"http://{lan_ip()}:{_port()}")

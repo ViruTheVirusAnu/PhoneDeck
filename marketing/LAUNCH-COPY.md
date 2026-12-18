@@ -32,7 +32,8 @@ currently in beta.
 
 - Android 8.0+ companion app; the web UI also works in mobile Chrome (Safari is untested).
 - The PC side is Linux (developed on CachyOS, KDE Plasma, Wayland, PipeWire).
-- Pairing is manual: run `phonedeck pair`, then type the address. QR pairing and LAN discovery are next.
+- Pairing: run `phonedeck pair`, then scan the QR (fresh build) or type the address and code. QR pairing and LAN
+  discovery are in the source tree; the published `0.1.0` APK still uses manual entry.
 - iOS has no companion app; the web UI should work in Safari, but it is untested.
 - Not affiliated with Elgato or Stream Deck.
 
@@ -65,7 +66,8 @@ What works on CachyOS/KDE Wayland:
 The security model is the part I care about: the phone sends button IDs and fixed action descriptors, never shell
 text. Paired devices start with deck-only access; `manage`, `input` and `thermal` are granted from the laptop.
 
-It's beta. Pairing is manual (run `phonedeck pair`, type the address), and context pages need the optional `kdotool`.
+It's beta. Pairing in the published `0.1.0` APK is manual (run `phonedeck pair`, type the address); QR scanning and LAN
+discovery are in the source tree for the next signed APK. Context pages need the optional `kdotool`.
 I'd especially like feedback from other CachyOS/KDE users on the deck layout and audio mixer.
 
 Source, screenshots and the signed APK: https://github.com/ViruTheVirusAnu/PhoneDeck
@@ -110,7 +112,8 @@ phone talks to it over Wi-Fi.
 It is deliberately boring on security: the phone never sends shell text. It sends action IDs, and the laptop checks
 them against its own capabilities and allowlists.
 
-Beta caveats: Linux-only PC side, manual pairing for now, KDE/Wayland is the best-supported desktop. The Android app
+Beta caveats: Linux-only PC side, the published APK still uses manual pairing (QR scan and LAN discovery are in the
+source tree for the next signed APK), KDE/Wayland is the best-supported desktop. The Android app
 is a signed APK; the web UI also runs in Chrome.
 
 Happy to answer questions about the architecture or the audio/telemetry side. Source:
@@ -226,8 +229,8 @@ with deck access only; `manage`, `input` and `thermal` are opt-in.
 What's in the beta: 15-key deck with pages and landscape focus mode, PipeWire mixer with scenes, live telemetry, app
 launcher, multi-action macros, soundboard, clipboard bridge, party mode, optional HP fan control.
 
-Caveats: Linux-only server, KDE/Wayland is the best-tested path, manual pairing (QR/discovery are next), Android app is
-a WebView shell. MIT licensed.
+Caveats: Linux-only server, KDE/Wayland is the best-tested path, the published APK still uses manual pairing
+(QR scan and LAN discovery are built from source for the next signed APK), Android app is a WebView shell. MIT licensed.
 
 Happy to answer questions about the audio/telemetry implementation or the security model.
 

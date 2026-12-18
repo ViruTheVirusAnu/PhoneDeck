@@ -55,4 +55,5 @@ runtime dependency of PhoneDeck.
 - [ ] Set the avatar on every account; a mismatched avatar looks like a fan account.
 - [ ] Put the repo link in every bio. Instagram captions cannot contain clickable links.
 - [ ] Do not use the Elgato name or logo in the assets. "Stream Deck-style" is descriptive only.
-- [ ] Keep the beta label. The APK is 0.1.0 and pairing is still manual.
+- [ ] Keep the beta label. The published APK is 0.1.0 and uses manual pairing; ship a fresh signed APK to include QR
+      scanning and LAN discovery.
