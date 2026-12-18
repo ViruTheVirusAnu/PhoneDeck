@@ -56,20 +56,26 @@ function fitGrid() {
   const grid = root?.querySelector(".grid");
   if (!grid || !grid.querySelector(".tile")) return;
   const rect = grid.getBoundingClientRect();
-  if (rect.width < 80 || rect.height < 80) return;
+  // A short grid is exactly when the keys need the scroll-fit layout. Never bail out on
+  // height here: landscape phones have very little vertical room and the old guard left
+  // stale portrait rows behind, which made the keys overlap and spill off the screen.
+  if (rect.width < 80 || rect.height < 1) return;
   const gap = parseFloat(getComputedStyle(grid).columnGap) || 8;
   const count = grid.querySelectorAll(".tile").length;
   const landscape = window.matchMedia("(orientation: landscape)").matches;
-  const byWidth = Math.max(2, Math.floor((rect.width + gap) / (64 + gap)));
+  // On a short landscape screen, narrow keys are better than a scrolling deck.
+  const compact = landscape && window.innerHeight <= 480;
+  const minTileW = compact ? 52 : 64;
+  const byWidth = Math.max(2, Math.floor((rect.width + gap) / (minTileW + gap)));
   let cols;
-  if (isFocus() && landscape && rect.width >= 640) {
+  if (landscape) {
     cols = fitColumns(count, rect.width, rect.height, Math.min(8, byWidth));
   } else {
     const ideal = Math.round(Math.sqrt(count * rect.width / Math.max(1, rect.height)));
     cols = Math.max(2, Math.min(8, byWidth, ideal));
   }
   const rows = Math.ceil(count / cols);
-  const minRow = 76;
+  const minRow = compact ? 68 : 76;
   const maxRow = 200;
   const rowH = (rect.height - (rows - 1) * gap) / rows;
   grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
@@ -995,9 +1001,13 @@ function openEditor(existing, preset = "") {
 /* ---------- screen ---------- */
 function render() {
   if (!root) return;
+  // Landscape CSS hides the page rail when there is only one page. Editing brings it
+  // back because that is where the "add page" control lives.
+  root.dataset.editing = editing ? "1" : "0";
   const plainHead = h("div", { class: "deck-head" }, h("div", { class: "deck-title" }, h("h1", {}, "Deck")));
-  if (!S.cfg) { root.replaceChildren(plainHead, skeleton(56), skeleton(160), skeleton(180)); return; }
+  if (!S.cfg) { root.dataset.pages = "0"; root.replaceChildren(plainHead, skeleton(56), skeleton(160), skeleton(180)); return; }
   const pages = S.cfg.pages || [];
+  root.dataset.pages = String(pages.length);
   if (!pages.length) {
     root.replaceChildren(plainHead, h("div", { class: "card empty" },
       h("strong", {}, "No pages configured"),

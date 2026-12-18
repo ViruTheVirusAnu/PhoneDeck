@@ -815,6 +815,35 @@ esac
             page.click("#screen-deck button:has-text('Exit')")
             page.wait_for_selector("body:not(.deck-focus)", timeout=5000)
             assert page.locator("#nav").is_visible(), "exiting focus mode must restore the nav"
+            page.wait_for_timeout(250)
+
+            # Normal landscape (not just focus mode) must fit: compact chrome, no tile
+            # overlap, no document overflow, and a scrolled grid only when genuinely short.
+            for width, height in ((844, 390), (800, 300)):
+                page.set_viewport_size({"width": width, "height": height})
+                page.wait_for_timeout(300)
+                land = page.evaluate("""() => {
+                    const grid = document.querySelector('#screen-deck .grid');
+                    const tiles = [...grid.querySelectorAll('.tile')];
+                    const rs = tiles.map((t) => t.getBoundingClientRect());
+                    let overlaps = 0;
+                    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+                        if (Math.min(rs[i].right, rs[j].right) - Math.max(rs[i].left, rs[j].left) > 0.5
+                            && Math.min(rs[i].bottom, rs[j].bottom) - Math.max(rs[i].top, rs[j].top) > 0.5) overlaps++;
+                    }
+                    return {
+                        fit: grid.dataset.fit || "", cols: Number(grid.dataset.cols || 0),
+                        gridH: grid.clientHeight, tiles: tiles.length, overlaps,
+                        docW: document.documentElement.scrollWidth,
+                        docH: document.documentElement.scrollHeight,
+                    };
+                }""")
+                assert land["fit"] in ("fill", "scroll"), (width, height, land)
+                assert land["cols"] >= 2, (width, height, land)
+                assert land["gridH"] >= 40, f"{width}x{height}: landscape deck grid is crushed: {land}"
+                assert land["overlaps"] == 0, f"{width}x{height}: landscape tiles overlap: {land}"
+                assert land["docW"] == width and land["docH"] == height, (
+                    f"{width}x{height}: landscape deck overflows the document: {land}")
             page.set_viewport_size({"width": 390, "height": 844})
 
             # Apps: capabilities must unlock live, discovered apps must be one-click addable,

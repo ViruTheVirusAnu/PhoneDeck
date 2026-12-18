@@ -365,9 +365,16 @@ class TestStage1Navigation(unittest.TestCase):
             self.assertIn(rule, spacious)
 
     def test_adaptive_shell_deck_compact_fallback(self):
-        self.assertIn("const minRow = 76;", self.deck_js)
+        self.assertIn("const compact = landscape && window.innerHeight <= 480;", self.deck_js)
+        self.assertIn("const minRow = compact ? 68 : 76;", self.deck_js)
+        self.assertIn("if (rect.width < 80 || rect.height < 1) return;", self.deck_js)
         self.assertIn('.grid[data-fit="scroll"] .tile', self.style_css)
         self.assertIn('.grid[data-fit="scroll"] .tile .ico-chip', self.style_css)
+        self.assertIn("#screen-deck .grid .tile { aspect-ratio: auto; }", self.style_css)
+        self.assertIn("#screen-deck[data-pages=\"1\"]:not([data-editing=\"1\"]) .page-rail { display: none; }", self.style_css)
+        self.assertIn(".nav button { min-height: clamp(36px, 16vh, 52px); padding: 4px 2px; }", self.style_css)
+        self.assertIn("body:not(.deck-focus) #screen-deck .deck-editbar { margin-bottom: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }", self.style_css)
+        self.assertIn('body.deck-focus .grid[data-fit="scroll"] .tile', self.style_css)
 
     def test_adaptive_shell_canvas_resize_hooks(self):
         for src in (self.aura_js, self.techno_js):
