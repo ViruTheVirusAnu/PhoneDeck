@@ -257,6 +257,130 @@ def audit_viewport(page):
     }""")
 
 
+def settle_deck(page):
+    """Wait for the resize-triggered fit rAF and the layout it produces."""
+    page.evaluate("() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))")
+
+
+DECK_METRICS_JS = """() => {
+    const box = (el) => {
+        if (!el) return null;
+        const b = el.getBoundingClientRect();
+        return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height };
+    };
+    const visible = (el) => !!(el && el.getClientRects().length && el.getBoundingClientRect().width > 0
+        && getComputedStyle(el).display !== 'none');
+    const deck = document.querySelector('#screen-deck');
+    const grid = deck.querySelector('.grid');
+    const head = deck.querySelector('.deck-head');
+    const actions = deck.querySelector('.deck-actions');
+    const exit = deck.querySelector('.deck-focus-btn');
+    const rail = deck.querySelector('.page-rail');
+    const strip = deck.querySelector('.deck-strip');
+    const tiles = [...grid.querySelectorAll('.tile')];
+    const rs = tiles.map((t) => t.getBoundingClientRect());
+    let tileOverlaps = 0;
+    for (let i = 0; i < rs.length; i++) for (let j = i + 1; j < rs.length; j++) {
+        if (Math.min(rs[i].right, rs[j].right) - Math.max(rs[i].left, rs[j].left) > 0.5
+            && Math.min(rs[i].bottom, rs[j].bottom) - Math.max(rs[i].top, rs[j].top) > 0.5) tileOverlaps++;
+    }
+    const ctrls = visible(head) ? [...head.querySelectorAll('button'), head] : [];
+    let controlOverlaps = 0;
+    for (const c of ctrls) {
+        if (!visible(c)) continue;
+        const cr = c.getBoundingClientRect();
+        for (const tr of rs) {
+            if (Math.min(cr.right, tr.right) - Math.max(cr.left, tr.left) > 0.5
+                && Math.min(cr.bottom, tr.bottom) - Math.max(cr.top, tr.top) > 0.5) controlOverlaps++;
+        }
+    }
+    const gapsX = [], gapsY = [];
+    for (let i = 0; i < rs.length; i++) {
+        let right = null, below = null;
+        for (let j = 0; j < rs.length; j++) {
+            if (i === j) continue;
+            if (Math.abs(rs[i].top - rs[j].top) <= 0.5 && rs[j].left >= rs[i].right - 0.5
+                && (!right || rs[j].left < right.left)) right = rs[j];
+            if (Math.abs(rs[i].left - rs[j].left) <= 0.5 && rs[j].top >= rs[i].bottom - 0.5
+                && (!below || rs[j].top < below.top)) below = rs[j];
+        }
+        if (right) gapsX.push(right.left - rs[i].right);
+        if (below) gapsY.push(below.top - rs[i].bottom);
+    }
+    const clipped = [];
+    for (let i = 0; i < tiles.length; i++) {
+        for (const el of tiles[i].querySelectorAll('.lbl, .widget-name, .widget-value, .widget-sub')) {
+            const er = el.getBoundingClientRect();
+            if (er.width <= 0 || er.height <= 0) continue;
+            if (er.top < rs[i].top - 0.5 || er.bottom > rs[i].bottom + 0.5
+                || er.left < rs[i].left - 0.5 || er.right > rs[i].right + 0.5) {
+                clipped.push((el.textContent || '').trim().slice(0, 24));
+            }
+        }
+    }
+    const uniq = (values) => [...new Set(values.map((v) => Math.round(v * 10) / 10))];
+    const railVisible = visible(rail), stripVisible = visible(strip);
+    return {
+        vw: innerWidth, vh: innerHeight,
+        docW: document.documentElement.scrollWidth, docH: document.documentElement.scrollHeight,
+        focus: document.body.classList.contains('deck-focus'),
+        fit: grid.dataset.fit || '', cols: Number(grid.dataset.cols || 0),
+        head: visible(head) ? box(head) : null,
+        actions: visible(actions) ? box(actions) : null,
+        exit: visible(exit) ? box(exit) : null,
+        rail: railVisible ? box(rail) : null,
+        stripVisible, railVisible,
+        grid: box(grid), count: tiles.length,
+        tileW: uniq(rs.map((r) => r.width)), tileH: uniq(rs.map((r) => r.height)),
+        tileOverlaps, controlOverlaps,
+        gapXMin: gapsX.length ? Math.min(...gapsX) : null, gapXMax: gapsX.length ? Math.max(...gapsX) : null,
+        gapYMin: gapsY.length ? Math.min(...gapsY) : null, gapYMax: gapsY.length ? Math.max(...gapsY) : null,
+        clipped,
+        gridSW: grid.scrollWidth, gridCW: grid.clientWidth,
+        gridSH: grid.scrollHeight, gridCH: grid.clientHeight,
+        minTileL: rs.length ? Math.min(...rs.map((r) => r.left)) : 0,
+        maxTileR: rs.length ? Math.max(...rs.map((r) => r.right)) : 0,
+        minTileT: rs.length ? Math.min(...rs.map((r) => r.top)) : 0,
+        maxTileB: rs.length ? Math.max(...rs.map((r) => r.bottom)) : 0,
+    };
+}"""
+
+
+def deck_metrics(page):
+    return page.evaluate(DECK_METRICS_JS)
+
+
+def check_deck_layout(m, label):
+    """Geometry regressions shared by normal and Focus decks at every size."""
+    assert m["fit"] in ("fill", "scroll"), (label, m)
+    assert m["docW"] == m["vw"] and m["docH"] == m["vh"], f"{label}: document scrolls: {m}"
+    assert m["gridSW"] == m["gridCW"], f"{label}: grid scrolls sideways: {m}"
+    if m["fit"] == "fill":
+        assert m["gridSH"] <= m["gridCH"] + 1, f"{label}: fitted grid still scrolls vertically: {m}"
+    assert m["tileOverlaps"] == 0, f"{label}: tiles overlap: {m}"
+    assert m["controlOverlaps"] == 0, f"{label}: header controls cover the grid: {m}"
+    assert m["clipped"] == [], f"{label}: tile content is clipped: {m['clipped']}"
+    assert m["head"] and m["grid"], (label, m)
+    head, grid = m["head"], m["grid"]
+    assert abs(head["l"] - grid["l"]) <= 1 and abs(head["r"] - grid["r"]) <= 1, (
+        f"{label}: header and grid edges are not aligned: {m}")
+    assert head["b"] <= grid["t"] + 0.5, f"{label}: header overlaps the grid: {m}"
+    assert 0 <= grid["l"] < grid["r"] <= m["vw"] + 0.5, f"{label}: grid clips sideways: {m}"
+    assert grid["t"] >= -0.5 and grid["b"] <= m["vh"] + 0.5, f"{label}: grid clips vertically: {m}"
+    assert m["minTileL"] >= -0.5 and m["maxTileR"] <= m["vw"] + 0.5, f"{label}: tiles clip sideways: {m}"
+    if m["fit"] == "fill":
+        assert m["tileW"] and max(m["tileW"]) - min(m["tileW"]) <= 0.5, f"{label}: tile widths vary: {m}"
+        assert m["tileH"] and max(m["tileH"]) - min(m["tileH"]) <= 0.5, f"{label}: tile heights vary: {m}"
+        tile_w = sum(m["tileW"]) / len(m["tileW"])
+        tile_h = sum(m["tileH"]) / len(m["tileH"])
+        ratio = tile_h / tile_w
+        assert 0.65 <= ratio <= 1.25, f"{label}: unbalanced tile ratio {ratio:.2f}: {m}"
+    for axis in ("gapX", "gapY"):
+        lo, hi = m[axis + "Min"], m[axis + "Max"]
+        if lo is not None:
+            assert abs(hi - lo) <= 0.5, f"{label}: uneven {axis} gaps {lo}..{hi}: {m}"
+
+
 def main():
     tmp = tempfile.TemporaryDirectory()
     tmp_path = Path(tmp.name)
@@ -792,14 +916,26 @@ esac
             page.wait_for_timeout(1100)                 # let the green success checks fade for a clean screenshot
             deck_shot = Path(tempfile.gettempdir()) / "phonedeck-deck.png"
             page.screenshot(path=str(deck_shot))
-            cols = page.locator("#screen-deck .grid").evaluate(
-                "el => getComputedStyle(el).gridTemplateColumns.split(' ').filter(Boolean).length")
-            assert cols == 3, f"expected 3 portrait columns, got {cols}"
+            portrait = deck_metrics(page)
+            check_deck_layout(portrait, "portrait deck 390x844")
+            assert portrait["fit"] == "fill" and portrait["cols"] == 4, (
+                f"expected a balanced 4-column portrait deck, got {portrait}")
 
-            # Landscape focus: the deck fills the phone and avoids dead slots.
+            # Landscape focus: the compact Exit header stays in flow above a balanced matrix.
+            page.evaluate("""() => {
+                window.__fullscreenCalls = [];
+                window.PhoneDeckNative = { setFullscreen(on) { window.__fullscreenCalls.push(Boolean(on)); } };
+            }""")
             page.set_viewport_size({"width": 844, "height": 390})
+            settle_deck(page)
             page.click("#screen-deck button:has-text('Focus')")
             page.wait_for_selector("body.deck-focus", timeout=5000)
+            page.wait_for_function(
+                "() => { const g = document.querySelector('#screen-deck .grid');"
+                " const e = document.querySelector('#screen-deck .deck-focus-btn');"
+                " return g?.dataset.fit && e?.getBoundingClientRect().height >= 44; }", timeout=5000)
+            settle_deck(page)
+            assert page.evaluate("window.__fullscreenCalls") == [True], "focus must ask the Android shell to hide its chrome"
             assert page.locator(".topbar").is_hidden(), "focus mode must hide the top bar"
             assert page.locator("#nav").is_hidden(), "focus mode must hide the nav"
             assert page.locator("#screen-deck .deck-strip").is_hidden(), "focus mode must hide the touch strip"
@@ -809,21 +945,43 @@ esac
             rows = -(-count // cols)
             empty = rows * cols - count
             assert cols <= 8, f"expected at most 8 landscape columns, got {cols}"
-            assert empty <= 1, f"adaptive grid left {empty} dead slots for {count} keys in {cols} columns"
+            assert empty <= 2, f"adaptive grid left {empty} dead slots for {count} keys in {cols} columns"
+            focus = deck_metrics(page)
+            assert focus["focus"], focus
+            check_deck_layout(focus, "focus 844x390")
+            assert focus["fit"] == "fill", f"844x390 focus should fit without scrolling: {focus}"
+            assert focus["exit"] and focus["exit"]["h"] >= 44, focus
+            assert 0 <= focus["exit"]["l"] < focus["exit"]["r"] <= focus["vw"], focus
+            assert 0 <= focus["exit"]["t"] < focus["exit"]["b"] <= focus["vh"], focus
+            assert abs(focus["exit"]["r"] - focus["grid"]["r"]) <= 1, f"Exit must align with the matrix edge: {focus}"
+            assert focus["exit"]["t"] >= focus["head"]["t"] - 0.5 and focus["exit"]["b"] <= focus["head"]["b"] + 0.5, focus
+            assert focus["railVisible"], "multi-page focus deck must keep page navigation"
+            assert 0 <= focus["rail"]["l"] < focus["rail"]["r"] <= focus["vw"], focus
+            assert 0 < focus["rail"]["t"] < focus["rail"]["b"] <= focus["vh"], focus
+            assert focus["grid"]["b"] <= focus["rail"]["t"] + 0.5, f"grid overlaps the page rail: {focus}"
+            assert page.locator("#screen-deck .deck-title").is_hidden(), "focus mode must hide the deck title"
+            assert page.locator("#screen-deck .deck-focus-btn").is_visible()
+            assert page.locator("#screen-deck .deck-actions button:has-text('Edit deck')").is_hidden()
             focus_shot = Path(tempfile.gettempdir()) / "phonedeck-deck-focus.png"
             page.screenshot(path=str(focus_shot))
             page.click("#screen-deck button:has-text('Exit')")
             page.wait_for_selector("body:not(.deck-focus)", timeout=5000)
+            settle_deck(page)
+            assert page.evaluate("window.__fullscreenCalls") == [True, False], "exit must restore Android chrome"
+            page.evaluate("delete window.PhoneDeckNative")
             assert page.locator("#nav").is_visible(), "exiting focus mode must restore the nav"
             page.wait_for_timeout(250)
 
             # Normal landscape (not just focus mode) must fit: compact chrome, no tile
             # overlap, no document overflow, and a scrolled grid only when genuinely short.
-            for width, height in ((844, 390), (800, 300)):
+            for width, height in ((844, 390), (800, 300), (720, 260), (568, 240), (480, 230)):
                 page.set_viewport_size({"width": width, "height": height})
-                page.wait_for_timeout(300)
+                settle_deck(page)
+                page.wait_for_timeout(60)
                 land = page.evaluate("""() => {
                     const grid = document.querySelector('#screen-deck .grid');
+                    const screens = document.querySelector('#screens');
+                    const nav = document.querySelector('#nav');
                     const tiles = [...grid.querySelectorAll('.tile')];
                     const rs = tiles.map((t) => t.getBoundingClientRect());
                     let overlaps = 0;
@@ -831,9 +989,16 @@ esac
                         if (Math.min(rs[i].right, rs[j].right) - Math.max(rs[i].left, rs[j].left) > 0.5
                             && Math.min(rs[i].bottom, rs[j].bottom) - Math.max(rs[i].top, rs[j].top) > 0.5) overlaps++;
                     }
+                    const gr = grid.getBoundingClientRect();
+                    const sr = screens.getBoundingClientRect();
+                    const navButtons = [...nav.querySelectorAll('button')].map((b) => b.getBoundingClientRect().height);
                     return {
                         fit: grid.dataset.fit || "", cols: Number(grid.dataset.cols || 0),
                         gridH: grid.clientHeight, tiles: tiles.length, overlaps,
+                        gridSW: grid.scrollWidth, gridCW: grid.clientWidth,
+                        leftGap: gr.left - sr.left, rightGap: sr.right - gr.right,
+                        maxR: Math.max(...rs.map((r) => r.right)), minL: Math.min(...rs.map((r) => r.left)),
+                        navMinH: Math.min(...navButtons),
                         docW: document.documentElement.scrollWidth,
                         docH: document.documentElement.scrollHeight,
                     };
@@ -842,8 +1007,42 @@ esac
                 assert land["cols"] >= 2, (width, height, land)
                 assert land["gridH"] >= 40, f"{width}x{height}: landscape deck grid is crushed: {land}"
                 assert land["overlaps"] == 0, f"{width}x{height}: landscape tiles overlap: {land}"
+                assert land["gridSW"] == land["gridCW"], f"{width}x{height}: grid scrolls sideways: {land}"
+                assert abs(land["leftGap"] - land["rightGap"]) <= 1 and land["leftGap"] <= 12, (
+                    f"{width}x{height}: landscape deck is off-center in its cell: {land}")
+                assert land["minL"] >= 0 and land["maxR"] <= width, (
+                    f"{width}x{height}: landscape deck clips sideways: {land}")
+                assert land["navMinH"] >= 44, f"{width}x{height}: landscape nav target is too small: {land}"
                 assert land["docW"] == width and land["docH"] == height, (
                     f"{width}x{height}: landscape deck overflows the document: {land}")
+
+            # Requested deck viewports: balanced matrix and aligned chrome in both modes.
+            for width, height in ((2048, 921), (1920, 1080), (1366, 768), (1024, 768), (844, 390), (568, 240)):
+                label = f"{width}x{height}"
+                page.set_viewport_size({"width": width, "height": height})
+                settle_deck(page)
+                normal = deck_metrics(page)
+                assert not normal["focus"], normal
+                check_deck_layout(normal, f"normal {label}")
+                assert normal["actions"] and normal["actions"]["w"] > 0, normal
+                page.click("#screen-deck button:has-text('Focus')")
+                page.wait_for_selector("body.deck-focus", timeout=5000)
+                page.wait_for_function(
+                    "() => { const g = document.querySelector('#screen-deck .grid');"
+                    " const e = document.querySelector('#screen-deck .deck-focus-btn');"
+                    " return g?.dataset.fit && e?.getBoundingClientRect().height >= 44; }", timeout=5000)
+                settle_deck(page)
+                focus = deck_metrics(page)
+                assert focus["focus"], focus
+                check_deck_layout(focus, f"focus {label}")
+                assert focus["exit"] and focus["exit"]["h"] >= 44, focus
+                assert abs(focus["exit"]["r"] - focus["grid"]["r"]) <= 1, f"focus {label}: Exit is misaligned: {focus}"
+                assert focus["exit"]["t"] >= focus["head"]["t"] - 0.5 and focus["exit"]["b"] <= focus["head"]["b"] + 0.5, focus
+                if focus["railVisible"]:
+                    assert focus["grid"]["b"] <= focus["rail"]["t"] + 0.5, f"focus {label}: grid overlaps the page rail: {focus}"
+                page.click("#screen-deck button:has-text('Exit')")
+                page.wait_for_selector("body:not(.deck-focus)", timeout=5000)
+                settle_deck(page)
             page.set_viewport_size({"width": 390, "height": 844})
 
             # Apps: capabilities must unlock live, discovered apps must be one-click addable,

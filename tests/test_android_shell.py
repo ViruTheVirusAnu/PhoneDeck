@@ -191,6 +191,33 @@ class AndroidShellTests(unittest.TestCase):
         self.assertIn("window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)", self.activity)
         self.assertNotIn("WAKE_LOCK", self.manifest)
 
+    def test_focus_fullscreen_hides_native_chrome_through_a_ui_only_bridge(self):
+        deck_js = (REPO_ROOT / "phonedeck" / "web" / "js" / "deck.js").read_text(encoding="utf-8")
+        for token in (
+            "import androidx.core.view.WindowInsetsControllerCompat",
+            "private var fullscreen = false",
+            "@JavascriptInterface\n        fun setFullscreen(enabled: Boolean)",
+            "WindowCompat.getInsetsController(window, b.root)",
+            "controller.hide(WindowInsetsCompat.Type.systemBars())",
+            "controller.show(WindowInsetsCompat.Type.systemBars())",
+            "WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE",
+            "WindowInsetsControllerCompat.BEHAVIOR_DEFAULT",
+            "b.toolbar.visibility = View.GONE",
+            "b.toolbar.visibility = View.VISIBLE",
+            "window.dispatchEvent(new Event('phonedeck:exit-focus'))",
+            "if (fullscreen) applyWindowChrome()",
+        ):
+            self.assertIn(token, self.activity)
+        self.assertIn('bridge.setFullscreen(Boolean(on))', deck_js)
+        # Fullscreen is a shell UI toggle: it must not gain token, host, or file access.
+        bridge = self.activity.split("private inner class NativeBridge", 1)[1].split(
+            "private inner class PhoneDeckClient", 1)[0]
+        set_fullscreen = bridge.split("fun setFullscreen", 1)[1].split("@JavascriptInterface", 1)[0]
+        self.assertNotIn("tokens.", set_fullscreen)
+        self.assertNotIn("hosts.", set_fullscreen)
+        self.assertNotIn("File", set_fullscreen)
+        self.assertNotIn("webview.loadUrl", set_fullscreen)
+
     def test_ci_builds_debug_and_publishes_signed_releases(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("assembleDebug", workflow)

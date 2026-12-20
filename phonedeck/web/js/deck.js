@@ -33,21 +33,45 @@ let lastActiveKey = "";
 /* ---------- landscape focus mode: the phone becomes a full-screen key matrix ---------- */
 const FOCUS_CLASS = "deck-focus";
 const isFocus = () => document.body.classList.contains(FOCUS_CLASS);
+/** Ask the Android shell to drop its native toolbar and system bars too. */
+function setNativeFullscreen(on) {
+  try {
+    const bridge = window.PhoneDeckNative;
+    if (bridge && typeof bridge.setFullscreen === "function") bridge.setFullscreen(Boolean(on));
+  } catch { /* older Android shell or a normal browser */ }
+}
 
-/* ---------- layout: choose the column count that makes the keys fill the screen ---------- */
+/* ---------- layout: fit balanced keys into the available matrix area ---------- */
+const TILE_RATIO = 1.06;          // slight portrait cards read well with a centred icon + label
+const EMPTY_SLOT_COST = 0.025;
+const EXTRA_EMPTY_COST = 0.05;
 let fitFrame = 0;
-function fitColumns(count, width, height, maxCols) {
-  // Prefer few empty slots, then the column count closest to the screen's natural
-  // aspect. This turns 15 keys into 5×3, 13 into 7×2 and 12 into 6×2 on a landscape phone.
-  const ideal = Math.sqrt(count * width / Math.max(1, height));
-  let best = 1, bestScore = Infinity, bestDistance = Infinity;
-  for (let cols = 1; cols <= Math.max(1, Math.floor(maxCols)); cols++) {
+/** Largest sensible card side for the current viewport (CSS also uses clamp() for inner type). */
+function fitTileLimit() {
+  const vmin = Math.min(window.innerWidth, window.innerHeight);
+  return Math.min(250, Math.max(64, vmin * 0.29));
+}
+/** Score every column count by used area, card proportion and dead slots. */
+function chooseGrid(count, width, height, gapX, gapY, maxCols, maxTile, minTileW) {
+  let best = null;
+  for (let cols = 1; cols <= Math.min(maxCols, count); cols++) {
     const rows = Math.ceil(count / cols);
-    const empty = rows * cols - count;
-    const distance = Math.abs(cols - ideal);
-    const score = empty * 2 + distance;
-    if (score < bestScore || (score === bestScore && distance < bestDistance)) {
-      best = cols; bestScore = score; bestDistance = distance;
+    const cellW = (width - gapX * (cols - 1)) / cols;
+    const cellH = (height - gapY * (rows - 1)) / rows;
+    if (cellW < minTileW || cellH < 44) continue;
+    const tileW = Math.min(cellW, maxTile);
+    const tileH = Math.min(cellH, tileW * TILE_RATIO);
+    if (tileH < 44) continue;
+    const usedW = cols * tileW + gapX * (cols - 1);
+    const usedH = rows * tileH + gapY * (rows - 1);
+    const coverage = (usedW * usedH) / (width * height);
+    const aspectPenalty = Math.abs(Math.log((tileH / tileW) / TILE_RATIO)) * 0.5;
+    const empty = cols * rows - count;
+    const emptyPenalty = empty * EMPTY_SLOT_COST + Math.max(0, empty - 1) * EXTRA_EMPTY_COST;
+    const score = coverage - aspectPenalty - emptyPenalty;
+    if (!best || score > best.score + 1e-9
+        || (Math.abs(score - best.score) <= 1e-9 && cols > best.cols)) {
+      best = { cols, rows, tileW, tileH, usedW, score };
     }
   }
   return best;
@@ -56,47 +80,44 @@ function fitGrid() {
   const grid = root?.querySelector(".grid");
   if (!grid || !grid.querySelector(".tile")) return;
   const rect = grid.getBoundingClientRect();
-  // A short grid is exactly when the keys need the scroll-fit layout. Never bail out on
-  // height here: landscape phones have very little vertical room and the old guard left
-  // stale portrait rows behind, which made the keys overlap and spill off the screen.
   if (rect.width < 80 || rect.height < 1) return;
-  const gap = parseFloat(getComputedStyle(grid).columnGap) || 8;
+  const rootStyle = getComputedStyle(root);
+  const gridStyle = getComputedStyle(grid);
+  const gapX = parseFloat(gridStyle.columnGap) || 8;
+  const gapY = parseFloat(gridStyle.rowGap) || gapX;
+  // Measure the screen cell, not the already-fitted grid, so narrowing never feeds back
+  // into the next resize calculation.
+  const width = root.clientWidth - (parseFloat(rootStyle.paddingLeft) || 0) - (parseFloat(rootStyle.paddingRight) || 0);
+  const height = grid.clientHeight;
+  if (width < 80 || height < 1) return;
   const count = grid.querySelectorAll(".tile").length;
   const landscape = window.matchMedia("(orientation: landscape)").matches;
-  // On a short landscape screen, narrow keys are better than a scrolling deck.
   const compact = landscape && window.innerHeight <= 480;
-  const minTileW = compact ? 52 : 64;
-  const byWidth = Math.max(2, Math.floor((rect.width + gap) / (minTileW + gap)));
-  let cols;
-  if (landscape) {
-    cols = fitColumns(count, rect.width, rect.height, Math.min(8, byWidth));
-  } else {
-    const ideal = Math.round(Math.sqrt(count * rect.width / Math.max(1, rect.height)));
-    cols = Math.max(2, Math.min(8, byWidth, ideal));
-  }
-  const rows = Math.ceil(count / cols);
-  const minRow = compact ? 68 : 76;
-  const maxRow = 200;
-  const rowH = (rect.height - (rows - 1) * gap) / rows;
-  grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
-  grid.dataset.cols = String(cols);
-  if (rowH < minRow) {
+  const minTileW = compact ? 44 : 52;
+  const maxCols = Math.min(8, count, Math.max(1, Math.floor((width + gapX) / (minTileW + gapX))));
+  const fit = chooseGrid(count, width, height, gapX, gapY, maxCols, fitTileLimit(), minTileW);
+  if (!fit) {
+    // Only the smallest screens need scrolling: keep touch targets usable and align chrome
+    // to the full scrollable width.
+    const cols = Math.min(8, count, Math.max(1, Math.floor((width + gapX) / (minTileW + gapX))));
     grid.dataset.fit = "scroll";
+    grid.dataset.cols = String(cols);
+    grid.style.gridTemplateColumns = `repeat(${cols}, minmax(0, 1fr))`;
     grid.style.gridTemplateRows = "";
     grid.style.gridAutoRows = "max-content";
-    grid.style.setProperty("--fit-row", `${minRow}px`);
+    grid.style.setProperty("--fit-row", "56px");
     grid.style.alignContent = "start";
-  } else if (rowH > maxRow) {
-    grid.dataset.fit = "fill";
-    grid.style.gridTemplateRows = `repeat(${rows}, ${maxRow}px)`;
-    grid.style.gridAutoRows = "";
-    grid.style.alignContent = "center";
-  } else {
-    grid.dataset.fit = "fill";
-    grid.style.gridTemplateRows = `repeat(${rows}, minmax(0, 1fr))`;
-    grid.style.gridAutoRows = "";
-    grid.style.alignContent = "stretch";
+    root.style.setProperty("--deck-w", `${width.toFixed(2)}px`);
+    return;
   }
+  grid.dataset.fit = "fill";
+  grid.dataset.cols = String(fit.cols);
+  grid.style.gridTemplateColumns = `repeat(${fit.cols}, minmax(0, 1fr))`;
+  grid.style.gridTemplateRows = `repeat(${fit.rows}, ${fit.tileH.toFixed(2)}px)`;
+  grid.style.gridAutoRows = "";
+  grid.style.removeProperty("--fit-row");
+  grid.style.alignContent = "center";
+  root.style.setProperty("--deck-w", `${fit.usedW.toFixed(2)}px`);
 }
 function scheduleFit() {
   if (fitFrame) return;
@@ -136,6 +157,7 @@ function tapButton(b, el) {
 function exitFocus() {
   if (!isFocus()) return;
   document.body.classList.remove(FOCUS_CLASS);
+  setNativeFullscreen(false);
   try { screen.orientation?.unlock?.(); } catch { /* orientation lock is optional */ }
   try {
     if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
@@ -147,6 +169,7 @@ function exitFocus() {
 async function enterFocus() {
   document.body.classList.add(FOCUS_CLASS);
   render();
+  setNativeFullscreen(true);
   try {
     if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
       await document.documentElement.requestFullscreen();
@@ -1042,7 +1065,7 @@ function render() {
 
   const toggle = h("button", { class: "btn small" + (editing ? " primary" : ""), "aria-pressed": editing, onclick: () => { editing = !editing; render(); if (!editing) followActiveWindow(); } }, icon("edit"), h("span", { class: "btn-label" }, editing ? "Done" : "Edit deck"));
   const focus = h("button", {
-    class: "btn small",
+    class: "btn small deck-focus-btn",
     "aria-pressed": isFocus(),
     title: isFocus() ? "Exit full-screen deck" : "Full-screen landscape deck",
     onclick: toggleFocus,
@@ -1092,4 +1115,6 @@ export function initDeck() {
   bus.on("state", followActiveWindow);
   bus.on("screen", (name) => { if (name !== "deck") exitFocus(); else scheduleFit(); });
   bus.on("unpaired", () => { if (isFocus()) exitFocus(); else render(); });
+  // Android's back button asks the web UI to leave focus mode before restoring its chrome.
+  window.addEventListener("phonedeck:exit-focus", () => { if (isFocus()) exitFocus(); });
 }

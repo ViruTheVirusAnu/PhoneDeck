@@ -29,6 +29,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import io.github.viruthevirusanu.phonedeck.databinding.ActivityMainBinding
 
 /**
@@ -48,6 +49,7 @@ class MainActivity : AppCompatActivity() {
 
     private var connected = false
     private var keepAwake = false
+    private var fullscreen = false
     private var discoveryGeneration = 0
     private var discoveryRunning = false
 
@@ -99,6 +101,13 @@ class MainActivity : AppCompatActivity() {
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (fullscreen) {
+                    applyFullscreen(false)
+                    b.webview.evaluateJavascript(
+                        "window.dispatchEvent(new Event('phonedeck:exit-focus'))", null
+                    )
+                    return
+                }
                 if (b.webContainer.visibility != View.VISIBLE) {
                     finish()
                     return
@@ -196,6 +205,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showConnect() {
+        if (fullscreen) applyFullscreen(false)
         connected = false
         applyKeepAwake()
         b.webContainer.visibility = View.GONE
@@ -302,6 +312,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showWebError(message: String) {
+        if (fullscreen) applyFullscreen(false)
         b.progress.visibility = View.GONE
         b.errorText.text = message
         b.errorView.visibility = View.VISIBLE
@@ -340,6 +351,27 @@ class MainActivity : AppCompatActivity() {
             view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             insets
         }
+    }
+
+    /** Focus-mode full screen: hide the native toolbar and system bars until the web UI exits. */
+    private fun applyFullscreen(enabled: Boolean) {
+        fullscreen = enabled && connected && b.webContainer.visibility == View.VISIBLE
+        applyWindowChrome()
+    }
+
+    private fun applyWindowChrome() {
+        val controller = WindowCompat.getInsetsController(window, b.root)
+        if (fullscreen) {
+            b.toolbar.visibility = View.GONE
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.systemBars())
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_DEFAULT
+            b.toolbar.visibility = View.VISIBLE
+        }
+        ViewCompat.requestApplyInsets(b.root)
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -400,6 +432,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         applyKeepAwake()
+        if (fullscreen) applyWindowChrome()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && fullscreen) applyWindowChrome()
     }
 
     override fun onDestroy() {
@@ -423,6 +461,14 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun clearToken() {
             if (currentHostKey.isNotEmpty()) tokens.clear(currentHostKey)
+        }
+
+        /** Toggle shell-level full screen for the Deck focus mode (UI only, no privileged data). */
+        @JavascriptInterface
+        fun setFullscreen(enabled: Boolean) {
+            runOnUiThread {
+                if (!isFinishing && !isDestroyed) applyFullscreen(enabled)
+            }
         }
 
         /** Native haptics keep touch feedback working even when WebView vibration is disabled. */
@@ -450,6 +496,7 @@ class MainActivity : AppCompatActivity() {
     private inner class PhoneDeckClient : WebViewClient() {
         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
             super.onPageStarted(view, url, favicon)
+            if (fullscreen) applyFullscreen(false)
             currentHostKey = hostKeyOf(url)
             b.errorView.visibility = View.GONE
         }

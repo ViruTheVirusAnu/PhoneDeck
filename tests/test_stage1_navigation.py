@@ -348,6 +348,7 @@ class TestStage1Navigation(unittest.TestCase):
             self.assertIn(f"tools-section {cls}", tools_js)
         for rule in (
             "#screen-apps, #screen-tools, #screen-settings { max-width: 1120px;",
+            "#screen-deck { max-width: none; width: 100%; }",
             "#screen-settings > .screen-head, #screen-tools > .screen-head { grid-column: 1 / -1; }",
             "#screen-settings, #screen-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));",
             "#screen-apps .list { grid-template-columns: repeat(2, minmax(0, 1fr)); }",
@@ -366,15 +367,57 @@ class TestStage1Navigation(unittest.TestCase):
 
     def test_adaptive_shell_deck_compact_fallback(self):
         self.assertIn("const compact = landscape && window.innerHeight <= 480;", self.deck_js)
-        self.assertIn("const minRow = compact ? 68 : 76;", self.deck_js)
+        self.assertIn("const minTileW = compact ? 44 : 52;", self.deck_js)
         self.assertIn("if (rect.width < 80 || rect.height < 1) return;", self.deck_js)
+        self.assertIn("const fit = chooseGrid(count, width, height, gapX, gapY, maxCols, fitTileLimit(), minTileW);", self.deck_js)
+        self.assertIn('grid.dataset.fit = "scroll";', self.deck_js)
+        self.assertIn('grid.dataset.fit = "fill";', self.deck_js)
         self.assertIn('.grid[data-fit="scroll"] .tile', self.style_css)
-        self.assertIn('.grid[data-fit="scroll"] .tile .ico-chip', self.style_css)
         self.assertIn("#screen-deck .grid .tile { aspect-ratio: auto; }", self.style_css)
         self.assertIn("#screen-deck[data-pages=\"1\"]:not([data-editing=\"1\"]) .page-rail { display: none; }", self.style_css)
         self.assertIn(".nav button { min-height: clamp(36px, 16vh, 52px); padding: 4px 2px; }", self.style_css)
         self.assertIn("body:not(.deck-focus) #screen-deck .deck-editbar { margin-bottom: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }", self.style_css)
         self.assertIn('body.deck-focus .grid[data-fit="scroll"] .tile', self.style_css)
+
+    def test_landscape_deck_fits_available_space_and_focus_header_stays_in_flow(self):
+        for rule in (
+            ".screens { overflow-y: auto; overflow-x: hidden;",
+            ".screen { max-width: 720px; min-width: 0; margin: 0 auto;",
+            ".grid > * { min-width: 0; }",
+            "#screen-deck .grid { flex: 1 1 auto; min-height: 0; min-width: 0; max-width: 100%;",
+            "overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;",
+            "body:not(.deck-focus) #screens { padding: 4px 8px 8px; }",
+            "#screen-deck { max-width: none; width: 100%; margin: 0; }",
+            "#screen-deck .deck-head,\n#screen-deck .page-rail,\n#screen-deck .deck-strip,\n#screen-deck .deck-editbar,\n#screen-deck .grid { width: 100%; max-width: var(--deck-w, 100%); margin-left: auto; margin-right: auto; }",
+            "@media (orientation: landscape) and (max-height: 330px)",
+            ".topbar { padding: 2px 8px; }",
+            "@media (orientation: landscape) and (max-height: 260px)",
+            ".nav button { min-height: 44px; padding: 2px 1px; gap: 0; font-size: 10px; line-height: 1.1; }",
+            "body.deck-focus .screens { height: 100dvh; overflow: hidden; padding: 0; }",
+            "padding: calc(var(--safe-t) + clamp(4px, 1.2vmin, 8px)) calc(var(--safe-r) + clamp(4px, 1.2vmin, 8px))",
+            "body.deck-focus .deck-head { flex: none; min-height: 44px; margin: 0; padding: 0; justify-content: flex-end; }",
+            "body.deck-focus .deck-title { display: none; }",
+            "body.deck-focus .deck-actions > :not(.deck-focus-btn) { display: none; }",
+            "body.deck-focus .deck-focus-btn {\n  min-height: 44px;",
+            'body.deck-focus #screen-deck[data-pages="1"]:not([data-editing="1"]) .page-rail { display: none; }',
+            "body.deck-focus .grid { order: 2; flex: 1 1 auto; min-height: 0; min-width: 0;",
+            "@container (max-width: 74px)",
+            ".widget-head { flex-direction: column; gap: 1px; }",
+            ".widget-name { text-align: center; }",
+        ):
+            self.assertIn(rule, self.style_css)
+
+        self.assertIn("const TILE_RATIO = 1.06;", self.deck_js)
+        self.assertIn("function fitTileLimit()", self.deck_js)
+        self.assertIn("function chooseGrid(count, width, height, gapX, gapY, maxCols, maxTile, minTileW)", self.deck_js)
+        self.assertIn("function fitGrid()", self.deck_js)
+        self.assertIn('root.style.setProperty("--deck-w", `${fit.usedW.toFixed(2)}px`);', self.deck_js)
+        self.assertIn("setNativeFullscreen(true);", self.deck_js)
+        self.assertIn("setNativeFullscreen(false);", self.deck_js)
+        self.assertIn('class: "btn small deck-focus-btn"', self.deck_js)
+        self.assertIn("function setNativeFullscreen(on)", self.deck_js)
+        self.assertIn('if (bridge && typeof bridge.setFullscreen === "function") bridge.setFullscreen(Boolean(on));', self.deck_js)
+        self.assertIn('window.addEventListener("phonedeck:exit-focus"', self.deck_js)
 
     def test_adaptive_shell_canvas_resize_hooks(self):
         for src in (self.aura_js, self.techno_js):
