@@ -30,7 +30,7 @@ jobs:
           packages: "platforms;android-35 build-tools;35.0.0"
       # v6 moves Gradle's caching component to a proprietary licence; v5 is the
       # last Node 24 release that keeps the whole action MIT-licensed.
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       - name: Build and lint the debug APK
         working-directory: android
         run: ./gradlew --no-daemon assembleDebug lintDebug
@@ -53,7 +53,7 @@ jobs:
       - uses: android-actions/setup-android@v4
         with:
           packages: "platforms;android-35 build-tools;35.0.0"
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
       - name: Require signing secrets
         env:
           KEYSTORE_B64: ${{ secrets.PHONEDECK_KEYSTORE_BASE64 }}
