@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>PhoneDeck — Your phone is the deck.</title>
-  <meta name="description" content="PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux: deck keys, audio mixer, live telemetry, Party mode, custom themes and haptics. Open source, no cloud, no account.">
+  <meta name="description" content="PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux: tactile Dynamic Deck mode, 35 live widgets, audio mixer, telemetry, Party mode and themes. Open source, no cloud, no account.">
   <meta name="theme-color" content="#0d1117">
   <meta name="color-scheme" content="dark">
   <meta name="author" content="ViruTheVirusAnu">
@@ -15,12 +15,12 @@
   <meta property="og:site_name" content="PhoneDeck">
   <meta property="og:locale" content="en_US">
   <meta property="og:title" content="PhoneDeck — Your phone is the deck.">
-  <meta property="og:description" content="A LAN-only, open-source control deck for your Linux laptop. Deck keys, audio, telemetry, Party mode and haptics — no cloud, no account.">
+  <meta property="og:description" content="A LAN-only, open-source control deck for your Linux laptop. Tactile Dynamic Deck mode, 35 live widgets, audio, telemetry and Party mode — no cloud, no account.">
   <meta property="og:url" content="https://viruthevirusanu.github.io/PhoneDeck/">
   <meta property="og:image" content="https://viruthevirusanu.github.io/PhoneDeck/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="PhoneDeck — Your phone is the deck.">
-  <meta name="twitter:description" content="A LAN-only, open-source control deck for your Linux laptop.">
+  <meta name="twitter:description" content="A LAN-only, open-source control deck for your Linux laptop with tactile deck modes and 35 live widgets.">
   <meta name="twitter:image" content="https://viruthevirusanu.github.io/PhoneDeck/assets/og.png">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="sitemap" type="application/xml" href="sitemap.xml">
@@ -34,7 +34,7 @@
         "@id": "https://viruthevirusanu.github.io/PhoneDeck/#website",
         "name": "PhoneDeck",
         "url": "https://viruthevirusanu.github.io/PhoneDeck/",
-        "description": "PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux: deck keys, audio mixer, live telemetry, Party mode, custom themes and haptics.",
+        "description": "PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux: tactile Dynamic Deck mode, 35 live widgets, audio mixer, telemetry, Party mode and themes.",
         "inLanguage": "en",
         "publisher": { "@id": "https://viruthevirusanu.github.io/PhoneDeck/#author" }
       },
@@ -49,11 +49,11 @@
         "@id": "https://viruthevirusanu.github.io/PhoneDeck/#app",
         "name": "PhoneDeck",
         "url": "https://viruthevirusanu.github.io/PhoneDeck/",
-        "description": "A LAN-only, open-source control deck for Linux. Deck keys, audio mixer, telemetry, Party mode and haptics, controlled from a phone or mobile browser — no cloud, no account.",
+        "description": "A LAN-only, open-source control deck for Linux. Deck keys, 35 live widgets, audio mixer, telemetry, Party mode and haptics, controlled from a phone or mobile browser — no cloud, no account.",
         "applicationCategory": "UtilitiesApplication",
         "applicationSubCategory": "Remote Control",
         "operatingSystem": "Linux, Android",
-        "softwareVersion": "2.7.0",
+        "softwareVersion": "2.8.0",
         "license": "https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/LICENSE",
         "isAccessibleForFree": true,
         "offers": {
@@ -61,12 +61,14 @@
           "price": "0",
           "priceCurrency": "USD"
         },
-        "downloadUrl": "https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.1.0/app-release.apk",
+        "downloadUrl": "https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.2.0/app-release.apk",
         "installUrl": "https://github.com/ViruTheVirusAnu/PhoneDeck",
         "screenshot": "https://viruthevirusanu.github.io/PhoneDeck/assets/og.png",
         "featureList": [
           "LAN-only pairing with no cloud or account",
           "Customisable deck keys with fixed action descriptors",
+          "Tactile Dynamic Deck mode alongside calm Classic keys",
+          "35 display-only live widgets across system, time, audio, network and custom data",
           "PipeWire audio mixer",
           "Live system telemetry",
           "Party mode with media and lighting",
@@ -115,7 +117,7 @@
             "name": "What is still beta?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "The Android companion is at v0.1.0: manual address entry, Android 8.0+, native haptics and Keep screen on. QR pairing, LAN discovery and a reviewer demo mode are planned. The server and web UI are actively developed (currently v2.7.0) and run in the browser."
+              "text": "The Android companion is at v0.2.0: pairing by QR or LAN discovery, Android 8.0+, native haptics and Keep screen on. A reviewer demo mode is planned. The server and web UI are actively developed (currently v2.8.0) and run in the browser."
             }
           },
           {
@@ -163,7 +165,7 @@
         <a href="#faq">FAQ</a>
         <a class="nav-ext" href="https://github.com/ViruTheVirusAnu/PhoneDeck" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
       </nav>
-      <a class="btn btn-primary btn-sm header-cta" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.1.0/app-release.apk">
+      <a class="btn btn-primary btn-sm header-cta" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.2.0/app-release.apk">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
         Download APK
       </a>
@@ -178,9 +180,9 @@
         <div class="hero-copy">
           <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> LAN-only · Linux + Android</p>
           <h1 id="hero-title">Your phone is <span class="grad">the deck.</span></h1>
-          <p class="lede">PhoneDeck turns an Android phone into a touch control surface for your Linux desktop&nbsp;— deck keys, an audio mixer, live telemetry, Party mode and serious haptics. No cloud. No account. Just your Wi-Fi.</p>
+          <p class="lede">PhoneDeck turns an Android phone into a touch control surface for your Linux desktop&nbsp;— tactile deck keys, 35 live widgets, an audio mixer, telemetry, Party mode and serious haptics. No cloud. No account. Just your Wi-Fi.</p>
           <div class="hero-cta">
-            <a class="btn btn-primary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.1.0/app-release.apk">
+            <a class="btn btn-primary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.2.0/app-release.apk">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
               Download APK <span class="btn-tag">beta</span>
             </a>
@@ -193,7 +195,7 @@
             <li>KDE Plasma Wayland</li>
             <li>MIT licensed</li>
           </ul>
-          <p class="hero-fine">Free &amp; open source · Android app v0.1.0 (Android 8.0+) · web UI in any mobile browser</p>
+          <p class="hero-fine">Free &amp; open source · Android app v0.2.0 (Android 8.0+) · web UI in any mobile browser</p>
         </div>
 
         <div class="hero-visual" aria-label="PhoneDeck phone screens">
@@ -228,8 +230,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
               </span>
               <h3>Deck engine with real depth</h3>
-              <p>Multi-page decks with folder and back keys. Buttons can fire media, volume, allowlisted apps and commands, two-state toggles, or multi-action sequences of up to ten steps. Add live display-only widgets for clock, date, CPU, volume and now playing.</p>
+              <p>Multi-page decks with folder and back keys. Buttons can fire media, volume, allowlisted apps and commands, two-state toggles, or multi-action sequences of up to ten steps. Switch between calm Classic keys and tactile Dynamic Deck Mode with spring release, directional lighting, depth and live category feedback. Add 35 display-only live widgets across system, time, audio, network and custom data — each with its own style and explicit unavailable states.</p>
               <ul class="tag-row" aria-label="Deck extras">
+                <li>Dynamic Deck mode</li>
+                <li>35 live widgets</li>
                 <li>Focus matrix</li>
                 <li>Starter decks</li>
                 <li>Drag to reorder</li>
@@ -300,7 +304,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18c1.4 0 2.2-.9 2.2-2 0-1.6-1.3-2.2-1.3-3.4 0-1 .8-1.6 2-1.6h1.8A4.3 4.3 0 0 0 21 9.7C20.4 5.8 16.6 3 12 3Z"/><circle cx="7.5" cy="10" r="1" fill="currentColor"/><circle cx="11" cy="7" r="1" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1" fill="currentColor"/></svg>
               </span>
               <h3>Modes that live on the phone</h3>
-              <p><strong>Aura</strong> paints a neon aurora over the whole interface, shifting with laptop load and playback. <strong>Techno</strong> rebuilds it as a wireframe HUD with chamfered controls, a circuit floor and an ignition sequence. Both are drawn on the phone and send nothing to the laptop. Prefer calm? Dark, Light and System are always there.</p>
+              <p><strong>Aura</strong> paints a neon aurora over the whole interface, shifting with laptop load and playback. <strong>Techno</strong> rebuilds it as a wireframe HUD with chamfered controls, a circuit floor and an ignition sequence. Both are drawn on the phone and send nothing to the laptop. Prefer calm? Dark, Light and System are always there. Deck style is separate: <strong>Dynamic</strong> adds tactile keys over any theme while <strong>Classic</strong> stays flat, and your choice is remembered.</p>
               <ul class="tag-row" aria-label="Theme features">
                 <li>Dark</li>
                 <li>Light</li>
@@ -404,6 +408,16 @@
             <span class="shot-cap"><strong>Deck</strong><small>Pages, keys, toggles &amp; uploads</small></span>
           </button>
 
+          <button class="shot" type="button" data-tags="deck" data-caption="Dynamic Deck Mode — tactile keys with depth, spring release and live category feedback over any theme.">
+            <span class="shot-media"><img src="assets/deck-dynamic.png" alt="PhoneDeck deck in Dynamic mode with raised tactile keys, subtle lighting, live media strip and visual feedback." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Dynamic Deck</strong><small>Tactile keys &amp; feedback</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="deck" data-caption="Live widgets — 35 display-only keys for system, time, audio, network and custom data, with real values or an explicit unavailable state.">
+            <span class="shot-media"><img src="assets/widgets.png" alt="PhoneDeck More page with live widgets showing now playing, world clock, CPU, progress bar, countdown timer, Wi-Fi unavailable state and audio spectrum." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Live widgets</strong><small>35 keys, real data only</small></span>
+          </button>
+
           <button class="shot" type="button" data-tags="themes" data-caption="Party mode — a Glow show over dimmed album art, with the remembered Beat haptics toggle.">
             <span class="shot-media"><img src="assets/party.png" alt="Party mode Glow light show with album-art backdrop and Beat haptics on toggle." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Party mode</strong><small>Album art, Glow &amp; Beat haptics</small></span>
@@ -462,6 +476,11 @@
           <button class="shot" type="button" data-tags="themes" data-caption="Techno settings — five themes, haptics strength and preview in one place.">
             <span class="shot-media"><img src="assets/techno-settings.png" alt="PhoneDeck settings under the Techno wireframe theme." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Techno settings</strong><small>Five themes, one row</small></span>
+          </button>
+
+          <button class="shot" type="button" data-tags="themes" data-caption="Appearance — Deck style (Classic / Dynamic) sits beside Theme, Haptics and Aura mode.">
+            <span class="shot-media"><img src="assets/settings-dynamic.png" alt="PhoneDeck Appearance settings with Theme choices, Deck style Classic and Dynamic, haptics strength and Aura mode." width="390" height="844" decoding="async"></span>
+            <span class="shot-cap"><strong>Deck style settings</strong><small>Classic or Dynamic, remembered</small></span>
           </button>
         </div>
       </div>
@@ -641,21 +660,22 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
           <div class="android-copy">
             <p class="eyebrow">Android companion · beta</p>
             <h2 id="android-title">A tiny shell that remembers your laptop.</h2>
-            <p>PhoneDeck is a small Kotlin WebView app for Android 8.0 and newer. It saves your laptop address, reconnects on launch and keeps the pairing token in the Android Keystore. It uses the same laptop service, so every feature behaves like it does in Chrome.</p>
+            <p>PhoneDeck is a small Kotlin WebView app for Android 8.0 and newer. It saves your laptop address, scans a QR code or finds laptops on your LAN, reconnects on launch and keeps the pairing token in the Android Keystore. It uses the same laptop service, so every feature behaves like it does in Chrome.</p>
             <div class="android-actions">
-              <a class="btn btn-primary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.1.0/app-release.apk">
+              <a class="btn btn-primary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.2.0/app-release.apk">
                 <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
-                Download APK v0.1.0
+                Download APK v0.2.0
               </a>
-              <a class="btn btn-secondary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.1.0" rel="noopener">Release &amp; checksums</a>
+              <a class="btn btn-secondary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.2.0" rel="noopener">Release &amp; checksums</a>
             </div>
-            <p class="fine-print">APK built by GitHub Actions · Android 8.0+ · 544 KB. Add the repo to <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a> for update checks.</p>
-            <p class="beta-note"><strong>Early beta:</strong> manual address entry today. QR pairing, LAN discovery and a reviewer demo mode are the next milestones.</p>
+            <p class="fine-print">APK built by GitHub Actions · Android 8.0+ · about 1 MB. Add the repo to <a href="https://github.com/ImranR98/Obtainium" rel="noopener">Obtainium</a> for update checks.</p>
+            <p class="beta-note"><strong>Beta:</strong> v0.2.0 adds QR pairing and LAN discovery. A reviewer demo mode is the next milestone.</p>
           </div>
           <div class="android-spec">
             <h3>What the app adds</h3>
             <ul class="check-list">
               <li>Saved laptop address and auto-reconnect</li>
+              <li><strong>Scan QR</strong> and <strong>Find laptops</strong> on the LAN</li>
               <li>Pairing token held in the Android Keystore</li>
               <li>Native system haptics routed through the app</li>
               <li>Remembered <strong>Keep screen on</strong> for deck use</li>
@@ -694,7 +714,7 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
           </details>
           <details>
             <summary>What is still beta?</summary>
-            <p>The Android companion is at v0.1.0: manual address entry, Android 8.0+, native haptics and Keep screen on. QR pairing, LAN discovery and a reviewer demo mode are planned. The server and web UI are actively developed (currently v2.7.0) and run in the browser.</p>
+            <p>The Android companion is at v0.2.0: pairing by QR or LAN discovery, Android 8.0+, native haptics and Keep screen on. A reviewer demo mode is planned. The server and web UI are actively developed (currently v2.8.0) and run in the browser.</p>
           </details>
           <details>
             <summary>Can I use it through a reverse proxy or port forward?</summary>
@@ -733,7 +753,7 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
           <h3>Project</h3>
           <a href="https://github.com/ViruTheVirusAnu/PhoneDeck" rel="noopener">GitHub repo</a>
           <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases" rel="noopener">Releases</a>
-          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.1.0" rel="noopener">Android APK</a>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/tag/android-v0.2.0" rel="noopener">Android APK</a>
           <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/issues" rel="noopener">Issues</a>
           <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/LICENSE" rel="noopener">MIT License</a>
         </nav>
