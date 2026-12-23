@@ -106,6 +106,76 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(wrapped=wrapped), self.assertRaises(ValueError):
                 REGISTRY.validate(wrapped, CFG, for_button=True)
 
+    def test_expanded_widget_keys_and_options_are_typed_and_additive(self):
+        expected = {
+            "clock", "date", "cpu", "volume", "now_playing",
+            "cpu_gauge", "cpu_activity", "ram_monitor", "gpu_monitor", "temperature_monitor",
+            "network_monitor", "disk_monitor", "system_overview",
+            "digital_clock", "analog_clock", "world_clock", "date_calendar", "pomodoro_timer",
+            "stopwatch", "countdown_timer",
+            "album_art", "audio_spectrum", "volume_gauge", "media_status", "audio_output",
+            "network_speed", "wifi_status", "connection_quality", "network_traffic",
+            "text_display", "image_display", "progress_bar", "counter", "status_indicator",
+            "shortcut_info",
+        }
+        self.assertEqual(len(expected), 35)
+        for value in sorted(expected):
+            self.assertEqual(REGISTRY.validate({"type": "widget", "value": value}, CFG),
+                             {"type": "widget", "value": value})
+
+        image = "/api/icons/" + "a" * 24
+        action = {"type": "widget", "value": "world_clock", "options": {
+            "style": "digital", "metric": "cpu", "state": "warn", "refresh": 5.0,
+            "warn": 70, "critical": 90, "duration": 120, "counter": -3, "target": 12,
+            "progress": 42, "accent": " #4de2ff ", "compact": True, "text": "  Hello  ",
+            "detail": " Line ", "timezone": " Europe/Berlin ", "image": image,
+        }}
+        self.assertEqual(REGISTRY.validate(action, CFG), {
+            "type": "widget", "value": "world_clock", "options": {
+                "style": "digital", "metric": "cpu", "state": "warn", "refresh": 5,
+                "warn": 70, "critical": 90, "duration": 120, "counter": -3, "target": 12,
+                "progress": 42, "accent": "#4de2ff", "compact": True, "text": "Hello",
+                "detail": "Line", "timezone": "Europe/Berlin", "image": image,
+            }})
+        # Empty/default options keep the exact original plain widget action shape.
+        for options in ({}, None, {"compact": False, "accent": "", "timezone": "", "image": "",
+                                   "text": "   ", "style": "", "metric": "", "state": ""}):
+            action = {"type": "widget", "value": "clock"}
+            if options is not None:
+                action["options"] = options
+            self.assertEqual(REGISTRY.validate(action, CFG), {"type": "widget", "value": "clock"})
+
+    def test_widget_options_reject_junk_out_of_range_and_unsafe_values(self):
+        for action_value, options in (
+            ("style", "sparkles"), ("metric", "bogus"), ("state", "green"),
+            ("style", 3), ("metric", ["cpu"]), ("state", True),
+            ("refresh", 0), ("refresh", 61), ("refresh", 2.5), ("refresh", "2"), ("refresh", True),
+            ("warn", -1), ("warn", 101), ("warn", 50.5), ("critical", 101), ("critical", True),
+            ("duration", 0), ("duration", 86401), ("duration", False),
+            ("counter", 1_000_000_001), ("counter", -1_000_000_001), ("counter", 1.5),
+            ("target", 0), ("target", 1_000_000_001),
+            ("progress", -1), ("progress", 101), ("progress", 50.5),
+            ("accent", "red"), ("accent", "#fff"), ("accent", "#gggggg"), ("accent", 123),
+            ("compact", "true"), ("compact", 1),
+            ("text", "x" * 81), ("text", "line\nbreak"), ("text", 42),
+            ("detail", "x" * 81), ("detail", "tab\there"),
+            ("timezone", "../etc/passwd"), ("timezone", "Europe Berlin"), ("timezone", "   "),
+            ("timezone", "A" * 65),
+            ("image", "http://example.test/x.png"), ("image", "/api/icons/xyz"),
+            ("image", "/api/art/" + "a" * 25), ("image", "/api/icons/" + "A" * 24),
+            ("image", "/api/art/" + "a" * 24 + "?x=1"),
+        ):
+            action = {"type": "widget", "value": "clock", "options": {action_value: options}}
+            with self.subTest(option=action_value, value=options), self.assertRaises(ValueError):
+                REGISTRY.validate(action, CFG)
+        for options in ({"junk": 1}, {"style": "ring", "unknown": "x"}, {"__proto__": {}},
+                        [], "nope", 5):
+            with self.subTest(options=options), self.assertRaises(ValueError):
+                REGISTRY.validate({"type": "widget", "value": "clock", "options": options}, CFG)
+        # The image whitelist also accepts uploaded album art.
+        self.assertEqual(REGISTRY.validate({"type": "widget", "value": "image_display", "options": {
+            "image": "/api/art/" + "b" * 24}}, CFG)["options"]["image"], "/api/art/" + "b" * 24)
+
     def test_toggle_has_exactly_two_cleaned_states(self):
         action = {"type": "toggle", "states": [
             {"action": {"type": "media", "value": "next"}, "label": " Next ", "icon": " ⏭️ ",

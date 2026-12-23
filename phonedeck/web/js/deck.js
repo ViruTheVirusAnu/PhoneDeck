@@ -1,7 +1,7 @@
 /* Deck: Stream deck button matrix, multi-page selector, and button editor. */
 import { $, S, bus, buzz, closeSheet, confirmDialog, h, icon, openSheet, rand, skeleton, syncDisabled, textDialog, toast } from "./core.js";
 import { api } from "./conn.js";
-import { WIDGETS, WIDGET_ICONS, deckStrip, deckTile, pressButton } from "./widgets.js";
+import { WIDGETS, WIDGET_ICONS, deckStrip, deckTile, pressButton, widgetDefaults, widgetOptionsEditor } from "./widgets.js";
 import { createIconUpload } from "./icon-upload.js";
 
 const root = $("#screen-deck");
@@ -29,6 +29,7 @@ function ensureSounds() {
 let editing = false;
 let saving = false;
 let lastActiveKey = "";
+let pageFx = "";
 
 /* ---------- landscape focus mode: the phone becomes a full-screen key matrix ---------- */
 const FOCUS_CLASS = "deck-focus";
@@ -42,18 +43,20 @@ function setNativeFullscreen(on) {
 }
 
 /* ---------- layout: fit balanced keys into the available matrix area ---------- */
-const TILE_RATIO = 1.06;          // slight portrait cards read well with a centred icon + label
+const TILE_RATIO = 1.24;          // slight portrait cards read well with a centred icon + label
 const EMPTY_SLOT_COST = 0.025;
 const EXTRA_EMPTY_COST = 0.05;
 let fitFrame = 0;
 /** Largest sensible card side for the current viewport (CSS also uses clamp() for inner type). */
 function fitTileLimit() {
   const vmin = Math.min(window.innerWidth, window.innerHeight);
-  return Math.min(250, Math.max(64, vmin * 0.29));
+  return Math.min(288, Math.max(64, vmin * 0.32));
 }
 /** Score every column count by used area, card proportion and dead slots. */
 function chooseGrid(count, width, height, gapX, gapY, maxCols, maxTile, minTileW) {
+  const landscape = window.matchMedia("(orientation: landscape)").matches;
   let best = null;
+  let physical = null;
   for (let cols = 1; cols <= Math.min(maxCols, count); cols++) {
     const rows = Math.ceil(count / cols);
     const cellW = (width - gapX * (cols - 1)) / cols;
@@ -69,9 +72,19 @@ function chooseGrid(count, width, height, gapX, gapY, maxCols, maxTile, minTileW
     const empty = cols * rows - count;
     const emptyPenalty = empty * EMPTY_SLOT_COST + Math.max(0, empty - 1) * EXTRA_EMPTY_COST;
     const score = coverage - aspectPenalty - emptyPenalty;
+    const candidate = { cols, rows, tileW, tileH, usedW, score };
+    // The classic 14-key deck is a 7x2 hardware panel: keep that arrangement in landscape
+    // whenever every key still clears the touch target and card proportion it needs.
+    if (landscape && count === 14 && cols === 7 && rows === 2) physical = candidate;
     if (!best || score > best.score + 1e-9
         || (Math.abs(score - best.score) <= 1e-9 && cols > best.cols)) {
-      best = { cols, rows, tileW, tileH, usedW, score };
+      best = candidate;
+    }
+  }
+  if (physical) {
+    const ratio = physical.tileH / physical.tileW;
+    if (physical.tileW >= Math.max(56, minTileW) && physical.tileH >= 44 && ratio >= 0.65 && ratio <= 1.25) {
+      return physical;
     }
   }
   return best;
@@ -135,6 +148,7 @@ function goPage(id, { push = true } = {}) {
     if (pageHistory.length > PAGE_HISTORY_MAX) pageHistory.shift();
   }
   S.page = id;
+  pageFx = "next";
   render();
 }
 function goBack() {
@@ -145,6 +159,7 @@ function goBack() {
   }
   if (!previous) { toast("No previous page", "info"); return; }
   S.page = previous;
+  pageFx = "back";
   render();
 }
 function tapButton(b, el) {
@@ -167,6 +182,7 @@ function exitFocus() {
 }
 
 async function enterFocus() {
+  editing = false;
   document.body.classList.add(FOCUS_CLASS);
   render();
   setNativeFullscreen(true);
@@ -597,7 +613,7 @@ function followActiveWindow() {
   if (key === lastActiveKey) return;
   lastActiveKey = key;
   const hit = (S.cfg.pages || []).find((p) => pageMatches(p, S.active));
-  if (hit && hit.id !== S.page) { S.page = hit.id; render(); }
+  if (hit && hit.id !== S.page) { S.page = hit.id; pageFx = "next"; render(); }
 }
 
 /* ---------- drag to reorder (long-press, touch-friendly) ---------- */
@@ -729,6 +745,9 @@ function openEditor(existing, preset = "") {
   const toggleBox = h("div", { class: "toggle-builder", hidden: true });
   const widgetNote = h("p", { class: "helper-text", hidden: true },
     "Widgets show live laptop or phone data and never run anything when tapped.");
+  const widgetOptionsBox = h("div", { class: "widget-options-wrap", hidden: true });
+  let widgetOptions = d.action.type === "widget" && d.action.options && typeof d.action.options === "object"
+    ? structuredClone(d.action.options) : null;
   let steps = d.action.type === "macro" && Array.isArray(d.action.steps)
     ? d.action.steps.map((s) => ({
         action: { type: (s.action || s).type, value: (s.action || s).value },
@@ -895,6 +914,7 @@ function openEditor(existing, preset = "") {
     macroBox.hidden = !isMacro;
     toggleBox.hidden = !isToggle;
     widgetNote.hidden = !isWidget;
+    widgetOptionsBox.hidden = !isWidget;
     confField.hidden = isPage || isBack || isWidget;
     if (confField.hidden) conf.checked = false;
     if (isMacro) {
@@ -913,6 +933,13 @@ function openEditor(existing, preset = "") {
     const opts = isPage ? pageOptions() : optionsFor(t);
     valSel.replaceChildren(...opts.map(([v, n]) => h("option", { value: v }, n)));
     valSel.value = t === d.action.type && opts.some((o) => o[0] === d.action.value) ? d.action.value : (opts[0] ? opts[0][0] : "");
+    if (isWidget) renderWidgetOptions();
+    else widgetOptionsBox.replaceChildren();
+  };
+  const renderWidgetOptions = () => {
+    if (typeSel.value !== "widget") { widgetOptionsBox.hidden = true; return; }
+    widgetOptionsBox.hidden = false;
+    widgetOptionsBox.replaceChildren(widgetOptionsEditor(valSel.value, widgetOptions, (next) => { widgetOptions = next; }));
   };
   const widgetNames = new Set(WIDGETS.map(([, name]) => name));
   typeSel.onchange = () => {
@@ -934,6 +961,8 @@ function openEditor(existing, preset = "") {
     if (!meta) return;
     if (!label.value.trim() || widgetNames.has(label.value.trim())) label.value = meta[1];
     if (!ico.value.trim() || Object.values(WIDGET_ICONS).includes(ico.value)) ico.value = WIDGET_ICONS[meta[0]];
+    widgetOptions = null;
+    renderWidgetOptions();
   });
   fill();
 
@@ -968,6 +997,16 @@ function openEditor(existing, preset = "") {
       nd.action = { type: "page", value: valSel.value };
     } else if (t === "page_back") {
       nd.action = { type: "page_back" };
+    } else if (t === "widget") {
+      if (!valSel.value) { toast("Pick a widget", "error"); return; }
+      nd.action = { type: "widget", value: valSel.value };
+      const clean = widgetDefaults(valSel.value, widgetOptions);
+      const base = widgetDefaults(valSel.value);
+      const options = {};
+      for (const key of Object.keys(clean)) {
+        if (JSON.stringify(clean[key]) !== JSON.stringify(base[key])) options[key] = clean[key];
+      }
+      if (Object.keys(options).length) nd.action.options = options;
     } else {
       if (!valSel.value) { toast("Pick what this button does", "error"); return; }
       nd.action = { type: t, value: valSel.value };
@@ -1010,7 +1049,7 @@ function openEditor(existing, preset = "") {
       iconUpload.el,
       h("p", { class: "helper-text" }, "Theme icon name, absolute image path, or an icon uploaded from this phone. Leave blank to use the app's system icon automatically.")),
     h("div", { class: "field" }, h("span", { class: "lab" }, "Colour"), h("div", { class: "row-wrap" }, swatches)),
-    h("div", { class: "field" }, h("label", { for: "ed-type" }, "What it does"), typeSel, valSel, macroBox, toggleBox, widgetNote),
+    h("div", { class: "field" }, h("label", { for: "ed-type" }, "What it does"), typeSel, valSel, macroBox, toggleBox, widgetNote, widgetOptionsBox),
     confField,
     h("div", { class: "actions" },
       h("button", { class: "btn primary", onclick: save }, "Save"),
@@ -1049,7 +1088,7 @@ function render() {
     return h("button", {
       "aria-pressed": p.id === S.page,
       title: triggers.length ? `Auto page for: ${triggers.join(", ")}` : undefined,
-      onclick: () => { S.page = p.id; render(); },
+      onclick: () => { if (S.page !== p.id) pageFx = "next"; S.page = p.id; render(); },
     }, h("span", { class: "page-n", "aria-hidden": "true" }, String(i + 1)), p.name,
        triggers.length ? h("span", { class: "chip-dot", "aria-hidden": "true" }) : null);
   });
@@ -1096,6 +1135,13 @@ function render() {
     h("div", { class: "grid" + (editing ? " editing" : "") }, tiles),
   ].filter(Boolean));
   syncDisabled(root);
+  const grid = root.querySelector(".grid");
+  if (grid && pageFx && document.documentElement.dataset.deckMode === "dynamic") {
+    const cls = pageFx === "back" ? "page-enter-back" : "page-enter-next";
+    grid.classList.add(cls);
+    grid.addEventListener("animationend", () => grid.classList.remove(cls), { once: true });
+  }
+  pageFx = "";
   scheduleFit();
 }
 

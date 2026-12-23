@@ -4,8 +4,9 @@ Your Android phone as a touchscreen control panel for a Linux PC (built for Cach
 
 The Control Center adds live telemetry with graphs, an adaptive landscape focus deck, an Audio Control Center
 (master volume, output device, app mixer and scenes) and safe HP fan Auto/Max control. The deck also has page and
-folder keys, shared two-state toggles, live widget keys, starter decks and portable deck profiles. **Party mode**
-shows the now-playing album art behind its light show and can pulse the phone with beat-synced haptics, and
+folder keys, shared two-state toggles, 35 live widget keys, starter decks and portable deck profiles; deck keys
+can switch between **Dynamic Deck Mode** for tactile hardware feel or stay in the calm **Classic** style. **Party
+mode** shows the now-playing album art behind its light show and can pulse the phone with beat-synced haptics, and
 buttons or apps can use an icon cropped and uploaded from the phone. **Aura mode** repaints the whole interface as
 a live aurora that reacts to laptop load and playback; **Techno mode** turns it into a wireframe HUD with an
 animated circuit floor, angular controls and an ignition sequence. Both sit on top of the multi-screen phone app,
@@ -45,6 +46,10 @@ Edit sheets dock to the right as a side panel on wide screens and stay bottom sh
 |:---:|:---:|
 | ![Techno deck](docs/screenshots/techno-deck.png) | ![Techno settings](docs/screenshots/techno-settings.png) |
 
+| Dynamic deck | Live widgets | Dynamic settings |
+|:---:|:---:|:---:|
+| ![Dynamic deck](docs/screenshots/deck-dynamic.png) | ![Live widgets](docs/screenshots/widgets.png) | ![Dynamic settings](docs/screenshots/settings-dynamic.png) |
+
 | Icon upload |
 |:---:|
 | ![Cropping and uploading an icon from the phone](docs/screenshots/icon-upload.png) |
@@ -72,10 +77,10 @@ against its own allowlists, capabilities and confirmation flags before running a
 | Screen | What it does |
 |---|---|
 | Dashboard | Laptop status, now playing with album art, **Audio** (master volume, output, mixer and scenes), telemetry, HP Cooling (Auto/Max), quick shortcuts and **Party mode** with album art and optional beat haptics. |
-| Deck | Multi-page custom buttons (apps, commands, media, volume, multi-action sequences, two-state toggles, page/back keys, sounds) and live display-only widgets (clock, date, CPU, volume, now playing) with real or phone-uploaded icons, drag-to-reorder, adaptive grids, live states, app-triggered pages, starter decks and portable profiles. |
+| Deck | Multi-page custom buttons (apps, commands, media, volume, multi-action sequences, two-state toggles, page/back keys, sounds) and 35 live display-only widgets across system, time, audio, network and custom categories, with Classic or Dynamic deck style, real or phone-uploaded icons, drag-to-reorder, adaptive grids, live states, app-triggered pages, starter decks and portable profiles. |
 | Apps | Discovered `.desktop` apps, custom apps, commands and command templates. Managers can add/edit/delete. |
 | Tools | Clipboard bridge (send/get text), per-app volume mixer with saved scenes, and the soundboard. |
-| Settings | Theme (Dark, Light, System, Aura, Techno), haptics, fullscreen, paired devices, pairing codes, caps and connection details. |
+| Settings | Theme (Dark, Light, System, Aura, Techno), Deck style (Classic, Dynamic), haptics, fullscreen, paired devices, pairing codes, caps and connection details. |
 
 ## Install
 
@@ -163,10 +168,22 @@ already-connected phone; there is no need to re-pair.
   after the laptop acknowledges the action, so a failed press leaves the key unchanged. Every phone sees the same
   state; it lives in memory and returns to state 1 when the server restarts.
 * **Live widget keys:** choose **Live widget** in the button editor, or use the **Widget** shortcut in the deck edit
-  bar, then pick **Clock**, **Date**, **CPU**, **Volume** or **Now playing**. Widgets paint the same live data as
-  the Dashboard and refresh in place; the clock also shows seconds. They are display-only, so tapping one never
-  sends an action, and the laptop refuses a forged widget press. The **Essentials** starter includes clock, CPU and
-  now-playing examples.
+  bar. The catalog covers 35 display-only widgets in five groups — system (CPU gauge/activity, RAM, GPU,
+  temperature, network, disk, system overview), time (digital, analog, world clock, date calendar, Pomodoro,
+  stopwatch, countdown), audio/media (now playing, album art, audio spectrum, volume gauge, media status, audio
+  output), network (speed, Wi-Fi status, connection quality, traffic) and custom (text, image, progress bar,
+  counter, status indicator, shortcut information). Each has its own visual style and only the configuration
+  fields that widget needs, such as style, metric, refresh interval, thresholds, accent colour, duration or
+  timezone. Widgets paint real hub data and refresh in place; anything the laptop does not report shows an
+  explicit **Unavailable** state rather than a guess. The audio spectrum listens to the laptop's real output
+  monitor alongside Party mode. They are display-only, so tapping a non-timer widget sends no action and the
+  laptop refuses a forged widget press. The **Essentials** starter includes clock, CPU and now-playing examples.
+* **Dynamic Deck Mode:** in **Settings → Appearance → Deck style**, pick **Classic** (the calm flat keys) or
+  **Dynamic** (tactile keys with spring release, depth, directional lighting, active/execution feedback, macro
+  progress, timer and toggle transitions, app-launch effects and directional page transitions). The choice is
+  remembered on that phone and never changes your pages or buttons; switching back to Classic restores the
+  previous look. Dynamic is independent of the theme, so Aura and Techno keep their skin, and reduced-motion
+  devices get still keys without ambient motion.
 * **Aura mode:** choose **Aura** in **Settings → Appearance → Theme**, tap the spark in the top bar, or use the
   switch below. The whole app switches to a neon glass skin over an animated aurora, and the sky shifts with CPU
   load and playback. It is drawn on the phone and sends nothing to the laptop. The choice is remembered;

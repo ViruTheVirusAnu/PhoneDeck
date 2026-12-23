@@ -16,6 +16,7 @@ from pathlib import Path
 
 from phonedeck import config as cfgmod
 from phonedeck.auth import Auth
+from phonedeck.registry import WIDGET_VALUES
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -38,6 +39,8 @@ class TestStage1Navigation(unittest.TestCase):
         self.beat_js = (WEB_DIR / "js" / "beat.js").read_text(encoding="utf-8")
         self.icon_upload_js = (WEB_DIR / "js" / "icon-upload.js").read_text(encoding="utf-8")
         self.widgets_js = (WEB_DIR / "js" / "widgets.js").read_text(encoding="utf-8")
+        self.lively_js = (WEB_DIR / "js" / "lively.js").read_text(encoding="utf-8")
+        self.levels_js = (WEB_DIR / "js" / "levels.js").read_text(encoding="utf-8")
 
     def test_index_html_contains_five_tabs_and_dual_modals(self):
         # 1. Check the five nav buttons
@@ -60,8 +63,8 @@ class TestStage1Navigation(unittest.TestCase):
 
     def test_js_modules_exist_and_export_required_initializers(self):
         # Verify files exist
-        for filename in ["dashboard.js", "deck.js", "settings.js", "apps.js", "tools.js", "audio.js", "aura.js", "core.js", "main.js",
-                         "party.js", "beat.js", "icon-upload.js"]:
+        for filename in ["dashboard.js", "deck.js", "settings.js", "apps.js", "tools.js", "audio.js", "aura.js", "lively.js",
+                         "core.js", "main.js", "party.js", "beat.js", "icon-upload.js"]:
             path = WEB_DIR / "js" / filename
             self.assertTrue(path.exists(), f"{filename} does not exist")
 
@@ -407,7 +410,7 @@ class TestStage1Navigation(unittest.TestCase):
         ):
             self.assertIn(rule, self.style_css)
 
-        self.assertIn("const TILE_RATIO = 1.06;", self.deck_js)
+        self.assertIn("const TILE_RATIO = 1.24;", self.deck_js)
         self.assertIn("function fitTileLimit()", self.deck_js)
         self.assertIn("function chooseGrid(count, width, height, gapX, gapY, maxCols, maxTile, minTileW)", self.deck_js)
         self.assertIn("function fitGrid()", self.deck_js)
@@ -418,6 +421,268 @@ class TestStage1Navigation(unittest.TestCase):
         self.assertIn("function setNativeFullscreen(on)", self.deck_js)
         self.assertIn('if (bridge && typeof bridge.setFullscreen === "function") bridge.setFullscreen(Boolean(on));', self.deck_js)
         self.assertIn('window.addEventListener("phonedeck:exit-focus"', self.deck_js)
+
+    def test_stream_deck_tiles_categories_meters_and_focus_hint(self):
+        # Live widgets expose structured data for layout: CPU/volume meters, muted and play states.
+        for needle in (
+            "function percentLevel(value)",
+            "function appName(value)",
+            "level = percentLevel(cpu)",
+            'class: "tile-meter widget-meter"',
+            'class: "widget-art", "aria-hidden": "true"',
+            'safeArtUrl(np.art)',
+            'art.classList.toggle("has-art", Boolean(url));',
+            'class: "widget-live", "aria-hidden": "true"',
+            '"aria-hidden": "true" }) : null].filter(Boolean));',
+            't.classList.toggle("is-muted", Boolean(view.muted));',
+            'if (a.type === "toggle") t.classList.add("is-switch");',
+            "function deckKind(a, text)",
+            'if (a.type === "media") return "media";',
+            'if (a.type === "volume") return "volume";',
+            'if (a.type === "app") return "app";',
+            'if (a.type === "command") return a.value === "lock" || /\\block\\b/i.test(text) ? "lock" : "command";',
+            '"data-kind": deckKind(a, text)',
+        ):
+            self.assertIn(needle, self.widgets_js)
+        # Per-category sizing, readable execution states, and the non-overlapping portrait hint.
+        for rule in (
+            '.grid .tile[data-kind="media"] .ico-chip,',
+            '.grid .tile[data-kind="app"] .ico-chip,',
+            '.grid .tile[data-kind="volume"] { padding-bottom: clamp(11px, 2.5vmin, 20px); }',
+            '.grid .tile[data-kind="command"] .lbl { font-family: ui-monospace',
+            '.grid .tile[data-kind="macro"] { border-color: color-mix(in srgb, var(--c) 32%, var(--line));',
+            '.grid .tile.is-switch::before { content: "OFF";',
+            '.grid .tile.is-switch:not(.is-active) .ico-chip { opacity: .78; filter: saturate(.72); }',
+            '.grid .tile.is-switch.is-active .ico-chip {',
+            '.grid .tile.is-switch.is-active::before { content: "ON";',
+            '.grid .tile[data-kind="page"] .ico-chip {',
+            '.grid .tile[data-kind="back"] .ico-chip {',
+            '.grid .tile[data-kind="key"] .ico-chip {',
+            ".grid .tile.ok .tile-state,",
+            ".tile.is-widget[data-widget=\"clock\"] .widget-name,\n.tile.is-widget[data-widget=\"now_playing\"] .widget-name { display: none; }",
+            ".widget-art.has-art { border-color:",
+            "@keyframes widget-live {",
+            '.tile.is-widget[data-widget="volume"].is-muted .widget-meter i { background: var(--danger); }',
+            "overflow-wrap: anywhere; word-break: break-word;",
+            ".tile-row .tile.is-widget { gap: 1px; padding: 10px 4px 8px; }",
+            ".tile-row .tile.is-widget .widget-value { font-size: clamp(12px, 18cqi, 24px); line-height: 1.08; }",
+            ".grid .tile.pending::after {",
+            ".grid .tile.ok { box-shadow: inset 0 0 0 2px var(--ok),",
+            ".grid .tile.err { box-shadow: inset 0 0 0 2px var(--danger),",
+            '.tile.is-widget[data-widget="cpu"] .widget-value { font-size: clamp(13px, 24cqi, 72px); line-height: 1.15;',
+            '.tile.is-widget[data-widget="clock"] .widget-value,\n.tile.is-widget[data-widget="world_clock"] .widget-value,\n.tile.is-widget[data-widget="digital_clock"] .widget-value { font-size: clamp(8.5px, 17.5cqi, 56px);',
+            '.tile.is-widget[data-widget="clock"][data-style="large"] .widget-value,',
+            ".widget-value { width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center;",
+            "body.deck-focus #toast { left: calc(var(--safe-l) + clamp(4px, 1.2vmin, 8px)); right: auto; bottom: auto;",
+            "body.deck-focus #toast.show { transform: translateY(0); }",
+        ):
+            self.assertIn(rule, self.style_css)
+        # Landscape 14-key decks prefer the physical 7x2 panel while the keys still clear the limits.
+        for needle in (
+            "return Math.min(288, Math.max(64, vmin * 0.32));",
+            'const landscape = window.matchMedia("(orientation: landscape)").matches;',
+            "if (landscape && count === 14 && cols === 7 && rows === 2) physical = candidate;",
+            "const ratio = physical.tileH / physical.tileW;",
+            "if (physical.tileW >= Math.max(56, minTileW) && physical.tileH >= 44 && ratio >= 0.65 && ratio <= 1.25) {",
+        ):
+            self.assertIn(needle, self.deck_js)
+
+    def test_lively_layer_is_phone_side_and_motion_safe(self):
+        # Presentation-only motion layer: reads shared state, never calls the laptop.
+        self.assertIn('import { initLively } from "./lively.js";', self.main_js)
+        self.assertIn("initLively();", self.main_js)
+        self.assertIn("export function initLively", self.lively_js)
+        for forbidden in ("fetch(", "perform(", "WebSocket", "conn.js"):
+            self.assertNotIn(forbidden, self.lively_js)
+        for needle in (
+            'layer.setAttribute("aria-hidden", "true")',
+            'ripple.setAttribute("aria-hidden", "true")',
+            "prefers-reduced-motion: reduce",
+            'root.dataset.playing = playing ? "1" : "0";',
+            'bus.on("state", updateEnergy);',
+            'MutationObserver',
+        ):
+            self.assertIn(needle, self.lively_js)
+        # Ambient/ripple chrome is transparent to input and stays beneath the app.
+        for rule in (
+            "#lively-ambient { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;",
+            ".lively-ripple { position: fixed; z-index: 160; pointer-events: none;",
+            ':root[data-theme="aura"] #lively-ambient,\n:root[data-theme="techno"] #lively-ambient,\nbody.party-open #lively-ambient { display: none; }',
+            ":root[data-playing=\"1\"] .media .art,",
+        ):
+            self.assertIn(rule, self.style_css)
+        # The lively block has its own reduced-motion guard and the coarse-pointer block stays last.
+        lively_pos = self.style_css.index("/* ---------- Lively layer:")
+        reduce_pos = self.style_css.rindex("@media (prefers-reduced-motion: reduce)")
+        coarse_pos = self.style_css.rindex("@media (pointer: coarse)")
+        self.assertLess(lively_pos, reduce_pos)
+        self.assertLess(reduce_pos, coarse_pos)
+
+    def test_dynamic_deck_mode_is_persisted_theme_independent_and_tactile(self):
+        for needle in (
+            'const DECK_MODE_KEY = "phonedeck.deck.mode";',
+            "export function getDeckMode()",
+            'localStorage.getItem(DECK_MODE_KEY) === "dynamic" ? "dynamic" : "classic"',
+            "export function applyDeckMode()",
+            "document.documentElement.dataset.deckMode = getDeckMode();",
+            "export function setDeckMode(mode)",
+            'if (mode !== "classic" && mode !== "dynamic") return;',
+            "localStorage.setItem(DECK_MODE_KEY, mode);",
+            'bus.emit("deckmode");',
+        ):
+            self.assertIn(needle, self.core_js)
+        # Startup applies colour theme then deck mode; the two choices never overwrite each other.
+        self.assertLess(self.main_js.index("applyTheme();"), self.main_js.index("applyDeckMode();"))
+        for needle in (
+            "getDeckMode", "setDeckMode", 'class: "card deck-mode-card"',
+            'aria-label": "Deck style"', '[["classic", "Classic"], ["dynamic", "Dynamic"]]',
+            "Theme colours stay as selected.", 'bus.on("deckmode", render);',
+        ):
+            self.assertIn(needle, self.settings_js)
+        # Page transitions only animate in Dynamic mode and follow the real navigation direction.
+        for needle in (
+            'let pageFx = "";', 'pageFx = "next";', 'pageFx = "back";',
+            'if (grid && pageFx && document.documentElement.dataset.deckMode === "dynamic") {',
+            'const cls = pageFx === "back" ? "page-enter-back" : "page-enter-next";',
+            "pageFx = \"\";",
+        ):
+            self.assertIn(needle, self.deck_js)
+        # Tactile key styling is scoped to the deck and layered after all theme skins.
+        dynamic_pos = self.style_css.index("/* ---------- Dynamic Deck Mode:")
+        lively_pos = self.style_css.index("/* ---------- Lively layer:")
+        reduce_pos = self.style_css.rindex("@media (prefers-reduced-motion: reduce)")
+        coarse_pos = self.style_css.rindex("@media (pointer: coarse)")
+        self.assertLess(dynamic_pos, lively_pos)
+        self.assertLess(lively_pos, reduce_pos)
+        self.assertLess(reduce_pos, coarse_pos)
+        for rule in (
+            ':root[data-deck-mode="dynamic"] #screen-deck:not([hidden]) {',
+            ':root[data-deck-mode="dynamic"] #screen-deck .grid .tile:not(.add) {',
+            "transition: transform .34s cubic-bezier(.18, 1.5, .34, 1), box-shadow .22s ease,",
+            ":root[data-deck-mode=\"dynamic\"] #screen-deck .grid .tile:not(.is-widget):active:not(:disabled):not(.add):not(.dragging) {",
+            ':root[data-deck-mode="dynamic"] #screen-deck .grid .tile.is-widget[role="button"]:active {',
+            "transform: translateY(3px) scale(.986);",
+            "dyn-active-pulse", "dyn-media-eq", "dyn-macro-scan", "dyn-app-launch",
+            "dyn-key-ok", "dyn-key-err", "dyn-page-next", "dyn-page-back",
+            "prefers-reduced-motion: reduce",
+            ".deck-mode-card .row { padding-bottom: 2px; flex-wrap: wrap; gap: 8px 12px; }",
+            ".deck-mode-note { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.35; }",
+        ):
+            self.assertIn(rule, self.style_css)
+
+    def test_audio_levels_stream_is_ref_counted_across_party_and_widgets(self):
+        for needle in (
+            "const owners = new Set();",
+            "export function acquireLevels(owner)",
+            "if (owners.has(owner)) return;",
+            "if (owners.size === 1) request(true);",
+            "export function releaseLevels(owner)",
+            "if (!owners.delete(owner)) return;",
+            "if (!owners.size) request(false);",
+            "export function levelsActive()",
+            "return owners.size > 0;",
+            'if (S.conn === "online") send({ type: "levels", on });',
+            'bus.on("conn", () => {',
+            'if (S.conn === "online" && owners.size) request(true);',
+            'bus.on("unpaired", () => {',
+            "owners.clear();",
+        ):
+            self.assertIn(needle, self.levels_js)
+        self.assertIn('import { acquireLevels, levelsActive, releaseLevels } from "./levels.js";', self.party_js)
+        self.assertIn('acquireLevels("party");', self.party_js)
+        self.assertIn('releaseLevels("party");', self.party_js)
+        self.assertIn("if (!levelsActive()) S.levels = null;", self.party_js)
+        self.assertNotIn('type: "levels"', self.party_js)
+        self.assertIn('import { acquireLevels, releaseLevels } from "./levels.js";', self.widgets_js)
+        self.assertIn("acquireLevels(s);", self.widgets_js)
+        self.assertIn("releaseLevels(s);", self.widgets_js)
+        self.assertNotIn('type: "levels"', self.widgets_js)
+
+    def test_expanded_widget_catalog_options_renderers_and_lifecycle(self):
+        for key in WIDGET_VALUES:
+            self.assertIn(f'"{key}"', self.widgets_js, key)
+        for needle in (
+            "export const WIDGET_CATEGORIES = {",
+            'clock: "time"', 'cpu: "system"', 'now_playing: "media"',
+            'network_speed: "network"', 'text_display: "custom"',
+            "export function widgetDefaults(value, raw)",
+            "export function widgetOptionsEditor(value, current, onChange)",
+            "const WIDGET_FIELDS = {",
+            "const STYLE_CHOICES = {",
+            "const METRIC_CHOICES = {",
+            "function makeAnalogClock(opts)",
+            "const parts = new Intl.DateTimeFormat(\"en-GB\", { timeZone: opts.timezone",
+            "function makeTimer(kind, opts)",
+            "const totalSeconds = kind === \"stopwatch\" ? 0",
+            "let running = false;",
+            "t.classList.toggle(\"is-running\", Boolean(timer && view.running));",
+            "t.classList.toggle(\"is-done\", Boolean(timer && view.done));",
+            "t.classList.toggle(\"is-unavailable\", Boolean(view.unavailable));",
+            "t.classList.toggle(\"is-warn\", view.level >= warn && view.level < critical);",
+            "t.classList.toggle(\"is-critical\", view.level >= critical);",
+            "t.setAttribute(\"role\", \"button\");",
+            "function drawSpark(canvas, series, top, mode = \"line\")",
+            "if (mode === \"bars\") {",
+            "function safeWidgetImage(raw)",
+            "/^\\/api\\/(?:icons|art)\\/[0-9a-f]{24}$/",
+            "api(\"GET\", \"/api/outputs\")",
+            "Date.now() - outputsCache.at < 15000",
+            "outputsCacheFresh()",
+            "const refreshMs = refreshEvery ? Math.max(1, Number(opts.refresh) || 2) * 1000 : 0;",
+            'class: "widget-ring"',
+            'class: "widget-spark"',
+            'class: "widget-spectrum"',
+            "ringGauge", "hasMeter",
+            "const spectrumEl", "syncSpectrums()",
+            'data-style": opts.style || ""',
+            'class: "widget-status-dot"',
+            'class: "widget-image"',
+            "if (valueKey === \"audio_spectrum\") requestAnimationFrame",
+        ):
+            self.assertIn(needle, self.widgets_js, needle)
+        # Lifecycle: hidden screens/ancestors pause work, removed widgets prune and clean up.
+        for needle in (
+            'function inHiddenAncestor(el) { const parent = el.parentElement; return Boolean(parent && parent.closest("[hidden]")); }',
+            "function isHidden(el) { return !el.isConnected || inHiddenAncestor(el); }",
+            "function pruneLive()",
+            "function syncSpectrums()",
+            "if (!item.el.isConnected) tickers.delete(item);",
+            "else if (!inHiddenAncestor(item.el)) item.update();",
+            'bus.on("screen", () => { refreshAll(); syncSpectrums(); });',
+            'bus.on("config", () => { pruneLive(); syncSpectrums(); });',
+            "if (s.acquired) { releaseLevels(s); s.acquired = false; }",
+        ):
+            self.assertIn(needle, self.widgets_js, needle)
+        self.assertNotIn('closest("[hidden]")', self.widgets_js.replace(
+            'const parent = el.parentElement; return Boolean(parent && parent.closest("[hidden]"));', ''))
+
+        # Editor: options appear only for widgets and only non-default options are saved.
+        for needle in (
+            "widgetDefaults, widgetOptionsEditor",
+            'const widgetOptionsBox = h("div", { class: "widget-options-wrap", hidden: true });',
+            "if (typeSel.value !== \"widget\") { widgetOptionsBox.hidden = true; return; }",
+            "widgetOptionsBox.replaceChildren(widgetOptionsEditor(valSel.value, widgetOptions",
+            "if (JSON.stringify(clean[key]) !== JSON.stringify(base[key])) options[key] = clean[key];",
+            "if (Object.keys(options).length) nd.action.options = options;",
+        ):
+            self.assertIn(needle, self.deck_js, needle)
+        for rule in (
+            ".widget-ring { --ring: var(--wa);",
+            "background: conic-gradient(var(--ring) var(--level, 0%),",
+            ".widget-spark { display: block;",
+            ".widget-spectrum { display: flex;",
+            ".widget-spectrum.mirror { align-items: center; }",
+            ".widget-clockface { width: clamp(50px, 62cqi, 128px);",
+            ".widget-art.album-art-lg { width: clamp(42px, 50cqi, 104px);",
+            ".widget-image { display: block;",
+            ".widget-status-dot { display: block;",
+            ".widget-options { padding-top: 12px; border-top: 1px solid var(--line); }",
+            '.tile.is-widget[data-style="large"] .widget-value {',
+            '.tile.is-widget[data-style="minimal"] .widget-sub,',
+            ".tile.is-widget .widget-visual.has-ring ~ .tile-meter { display: none; }",
+        ):
+            self.assertIn(rule, self.style_css, rule)
+        self.assertIn('id="i-image"', self.index_html)
 
     def test_adaptive_shell_canvas_resize_hooks(self):
         for src in (self.aura_js, self.techno_js):

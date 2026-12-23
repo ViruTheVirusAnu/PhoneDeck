@@ -1,8 +1,9 @@
 /* PhoneDeck dashboard: navigation, connection chrome, and start-up. */
-import { $, $$, S, ago, applyTheme, bus, closeDialog, closeSheet, h, icon, initHaptics, initSheets, syncDisabled, toast } from "./core.js";
+import { $, $$, S, ago, applyDeckMode, applyTheme, bus, closeDialog, closeSheet, h, icon, initHaptics, initSheets, syncDisabled, toast } from "./core.js";
 import * as conn from "./conn.js";
 import { initAura } from "./aura.js";
 import { initTechno } from "./techno.js";
+import { initLively } from "./lively.js";
 import { initDashboard } from "./dashboard.js";
 import { initDeck } from "./deck.js";
 import { initApps } from "./apps.js";
@@ -160,8 +161,10 @@ window.addEventListener("online", () => conn.ensureConnected());
 if (typeof window.PhoneDeckNative !== "undefined") document.documentElement.classList.add("native-app");
 
 applyTheme();
+applyDeckMode();
 initSheets();
 initHaptics();
+initLively();
 initAura();
 initTechno();
 for (const init of [initDashboard, initDeck, initApps, initTools, initSettings]) init();

@@ -77,7 +77,20 @@ class PageTriggerTests(unittest.TestCase):
         self.assertEqual(clean["buttons"][0]["action"], {"type": "widget", "value": "clock"})
         self.assertEqual(clean["buttons"][1]["action"], {"type": "widget", "value": "cpu"})
 
-        layout["buttons"][0]["action"]["value"] = "weather"
+        layout["buttons"][0]["action"] = {
+            "type": "widget", "value": "world_clock",
+            "options": {"style": "digital", "timezone": "Asia/Tokyo", "compact": True},
+        }
+        clean = cfgmod.validate_layout(layout, self.cfg)
+        self.assertEqual(clean["buttons"][0]["action"], {
+            "type": "widget", "value": "world_clock",
+            "options": {"style": "digital", "timezone": "Asia/Tokyo", "compact": True},
+        })
+
+        layout["buttons"][0]["action"] = {"type": "widget", "value": "weather"}
+        with self.assertRaises(ValueError):
+            cfgmod.validate_layout(layout, self.cfg)
+        layout["buttons"][0]["action"] = {"type": "widget", "value": "clock", "options": {"junk": 1}}
         with self.assertRaises(ValueError):
             cfgmod.validate_layout(layout, self.cfg)
 

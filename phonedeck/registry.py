@@ -12,8 +12,33 @@ from .errors import ActionError
 
 MEDIA_VALUES = {"play-pause", "next", "previous", "stop"}
 VOLUME_VALUES = {"up", "down", "mute"}
-WIDGET_VALUES = {"clock", "date", "cpu", "volume", "now_playing"}
+# Display-only live widgets. The first five keys are the original v1/v2 names and stay valid;
+# everything after them was added with the expanded widget catalog.
+WIDGET_VALUES = {
+    "clock", "date", "cpu", "volume", "now_playing",
+    # System
+    "cpu_gauge", "cpu_activity", "ram_monitor", "gpu_monitor", "temperature_monitor",
+    "network_monitor", "disk_monitor", "system_overview",
+    # Time and productivity
+    "digital_clock", "analog_clock", "world_clock", "date_calendar", "pomodoro_timer",
+    "stopwatch", "countdown_timer",
+    # Audio and media
+    "album_art", "audio_spectrum", "volume_gauge", "media_status", "audio_output",
+    # Network and connectivity
+    "network_speed", "wifi_status", "connection_quality", "network_traffic",
+    # Custom
+    "text_display", "image_display", "progress_bar", "counter", "status_indicator",
+    "shortcut_info",
+}
+WIDGET_STYLES = {"ring", "linear", "minimal", "large", "line", "bars", "mirror", "digital", "analog", "compact"}
+WIDGET_METRICS = {"auto", "cpu", "ram", "gpu", "temp", "disk", "network", "disk_io", "battery",
+                  "down", "up", "total_down", "total_up"}
+WIDGET_STATES = {"ok", "warn", "danger", "off"}
+WIDGET_IMAGE_RE = re.compile(r"^/api/(?:icons|art)/[0-9a-f]{24}$")
+WIDGET_TIMEZONE_RE = re.compile(r"^[A-Za-z0-9_+\-/]{1,64}$")
 HEX_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+WIDGET_OPTION_KEYS = {"style", "metric", "state", "refresh", "warn", "critical", "duration", "counter",
+                      "target", "progress", "accent", "compact", "text", "detail", "timezone", "image"}
 
 
 @dataclass
@@ -77,6 +102,102 @@ def _value_in(type_name, allowed):
             raise _not_allowed(action)
         return {"type": type_name, "value": action["value"]}
     return validate
+
+
+def _widget_int(raw, key, low, high):
+    value = raw.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not float(value).is_integer():
+        raise ValueError(f"Widget option {key} must be a whole number")
+    value = int(value)
+    if not low <= value <= high:
+        raise ValueError(f"Widget option {key} must be between {low} and {high}")
+    return value
+
+
+def _widget_text(raw, key):
+    value = raw.get(key)
+    if not isinstance(value, str):
+        raise ValueError(f"Widget option {key} must be text")
+    value = value.strip()
+    if len(value) > 80:
+        raise ValueError(f"Widget option {key} can be up to 80 characters")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in value):
+        raise ValueError(f"Widget option {key} cannot contain control characters")
+    return value
+
+
+def _widget_options(raw):
+    """Keep only the small, typed option set the phone's widget renderers understand."""
+    if not isinstance(raw, dict):
+        raise ValueError("Widget options must be an object")
+    unknown = sorted(set(raw) - WIDGET_OPTION_KEYS)
+    if unknown:
+        raise ValueError(f"Unknown widget option: {unknown[0]}")
+    clean = {}
+    for key in ("style", "metric", "state"):
+        value = raw.get(key)
+        if value is None or value == "":
+            continue
+        if not isinstance(value, str):
+            raise ValueError(f"Widget option {key} must be text")
+        allowed = {"style": WIDGET_STYLES, "metric": WIDGET_METRICS, "state": WIDGET_STATES}[key]
+        if value not in allowed:
+            raise ValueError(f"Unsupported widget {key}: {value}")
+        clean[key] = value
+    for key in ("refresh", "warn", "critical", "duration", "counter", "target", "progress"):
+        if raw.get(key) is None:
+            continue
+        if key == "refresh":
+            clean[key] = _widget_int(raw, key, 1, 60)
+        elif key in ("warn", "critical"):
+            clean[key] = _widget_int(raw, key, 0, 100)
+        elif key == "duration":
+            clean[key] = _widget_int(raw, key, 1, 86400)
+        elif key == "counter":
+            clean[key] = _widget_int(raw, key, -1_000_000_000, 1_000_000_000)
+        elif key == "target":
+            clean[key] = _widget_int(raw, key, 1, 1_000_000_000)
+        elif key == "progress":
+            clean[key] = _widget_int(raw, key, 0, 100)
+    accent = raw.get("accent")
+    if accent is not None and accent != "":
+        if not isinstance(accent, str) or not HEX_RE.match(accent.strip()):
+            raise ValueError("Widget accent must look like #4de2ff")
+        clean["accent"] = accent.strip()
+    compact = raw.get("compact")
+    if compact is not None:
+        if not isinstance(compact, bool):
+            raise ValueError("Widget option compact must be true or false")
+        if compact:
+            clean["compact"] = True
+    for key in ("text", "detail"):
+        if raw.get(key) is not None:
+            value = _widget_text(raw, key)
+            if value:
+                clean[key] = value
+    timezone = raw.get("timezone")
+    if timezone is not None and timezone != "":
+        if not isinstance(timezone, str) or not WIDGET_TIMEZONE_RE.match(timezone.strip()):
+            raise ValueError("Widget timezone must be a timezone name such as Europe/Berlin")
+        clean["timezone"] = timezone.strip()
+    image = raw.get("image")
+    if image is not None and image != "":
+        if not isinstance(image, str) or not WIDGET_IMAGE_RE.match(image.strip()):
+            raise ValueError("Widget image must be an uploaded icon or album-art path")
+        clean["image"] = image.strip()
+    return clean
+
+
+def _widget_validator(action, cfg):
+    value = action.get("value")
+    if not isinstance(value, str) or value not in WIDGET_VALUES:
+        raise _not_allowed(action)
+    clean = {"type": "widget", "value": value}
+    if action.get("options") is not None:
+        options = _widget_options(action["options"])
+        if options:
+            clean["options"] = options
+    return clean
 
 
 def _app_validator(action, cfg):
@@ -212,7 +333,7 @@ REGISTRY.register(ActionType("media", _value_in("media", MEDIA_VALUES)))
 REGISTRY.register(ActionType("volume", _value_in("volume", VOLUME_VALUES)))
 REGISTRY.register(ActionType("volume_set", _volume_set, button_ok=False))  # slider only
 # Display-only keys: the phone paints live data and never sends them to the laptop.
-REGISTRY.register(ActionType("widget", _value_in("widget", WIDGET_VALUES), macro_ok=False))
+REGISTRY.register(ActionType("widget", _widget_validator, macro_ok=False))
 REGISTRY.register(ActionType("app", _app_validator))
 REGISTRY.register(ActionType("command", _command_validator))
 REGISTRY.register(ActionType("sound", _sound_validator))

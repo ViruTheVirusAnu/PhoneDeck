@@ -314,6 +314,7 @@ export function textDialog({ title, label, value = "", confirmLabel = "Save", ma
 /* ---------- theme: dark (default), light, system, Techno, or Aura as a separate live mode ---------- */
 const THEME_KEY = "phonedeck.theme";
 const AURA_KEY = "phonedeck.aura";
+const DECK_MODE_KEY = "phonedeck.deck.mode";
 export function getTheme() { try { return localStorage.getItem(THEME_KEY) || "dark"; } catch { return "dark"; } }
 export function getAura() { try { return localStorage.getItem(AURA_KEY) === "1"; } catch { return false; } }
 export function applyTheme() {
@@ -337,6 +338,23 @@ export function setAura(on) {
   try { localStorage.setItem(AURA_KEY, on ? "1" : "0"); } catch { /* storage blocked: the choice just won't persist */ }
   applyTheme();
   bus.emit("theme");
+}
+
+/* Deck style is deliberately independent of the colour theme. The theme owns tokens and the
+   background; the deck mode only adds/removes tactile key styling, so Aura and Techno keep their
+   skin while Dynamic Deck changes how the keys feel. */
+export function getDeckMode() {
+  try { return localStorage.getItem(DECK_MODE_KEY) === "dynamic" ? "dynamic" : "classic"; }
+  catch { return "classic"; }
+}
+export function applyDeckMode() {
+  document.documentElement.dataset.deckMode = getDeckMode();
+}
+export function setDeckMode(mode) {
+  if (mode !== "classic" && mode !== "dynamic") return;
+  try { localStorage.setItem(DECK_MODE_KEY, mode); } catch { /* storage blocked: the choice just won't persist */ }
+  applyDeckMode();
+  bus.emit("deckmode");
 }
 export function setHaptics(on) {
   try { localStorage.setItem(HAPTICS_KEY, on ? "1" : "0"); } catch { /* storage blocked: the choice just won't persist */ }

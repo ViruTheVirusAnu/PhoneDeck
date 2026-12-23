@@ -1,5 +1,5 @@
 /* Settings: appearance, connection details, and full device management. */
-import { $, S, ago, bus, buzz, closeSheet, confirmDialog, getAura, getHapticStrength, getHaptics, getTheme, h, hapticsStatus, icon, openSheet, setAura, setHapticStrength, setHaptics, setTheme, syncDisabled, textDialog, toast } from "./core.js";
+import { $, S, ago, bus, buzz, closeSheet, confirmDialog, getAura, getDeckMode, getHapticStrength, getHaptics, getTheme, h, hapticsStatus, icon, openSheet, setAura, setDeckMode, setHapticStrength, setHaptics, setTheme, syncDisabled, textDialog, toast } from "./core.js";
 import { api, unpairThisPhone } from "./conn.js";
 
 const root = $("#screen-settings");
@@ -213,6 +213,7 @@ function render() {
   if (!root) return;
   const theme = getTheme();
   const themeValue = getAura() ? "aura" : theme;
+  const deckMode = getDeckMode();
   const haptics = getHaptics();
   const strength = getHapticStrength();
   const support = hapticsStatus();
@@ -279,6 +280,18 @@ function render() {
             "aria-pressed": v === themeValue,
             onclick: () => (v === "aura" ? setAura(true) : setTheme(v)),
           }, t)))),
+      h("div", { class: "card deck-mode-card" },
+        h("div", { class: "row" },
+          h("span", { class: "row-label" }, "Deck style"),
+          h("div", { class: "seg", role: "group", "aria-label": "Deck style" },
+            [["classic", "Classic"], ["dynamic", "Dynamic"]].map(([v, label]) => h("button", {
+              "aria-pressed": deckMode === v,
+              onclick: () => setDeckMode(v),
+            }, label)))),
+        h("span", { class: "muted deck-mode-note" },
+          deckMode === "dynamic"
+            ? "Tactile hardware keys, spring release and live category feedback. Theme colours stay as selected."
+            : "Flat, calm keys with the current theme. Dynamic adds depth and tactile motion.")),
       h("div", { class: "card haptics-card" },
         h("div", { class: "row" },
           h("span", { class: "row-label" }, "Haptics"),
@@ -315,6 +328,7 @@ export function initSettings() {
   bus.on("ready", () => { render(); loadDevices(); });
   bus.on("conn", () => { render(); if (S.conn === "online") loadDevices(); });
   bus.on("theme", render);
+  bus.on("deckmode", render);
   bus.on("haptics", render);
   bus.on("unpaired", () => { S.devices = null; render(); });
   bus.on("devices_loaded", render);

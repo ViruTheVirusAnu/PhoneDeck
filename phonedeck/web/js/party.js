@@ -2,7 +2,7 @@
    The laptop records the monitor of its default output and streams 8 band levels over the existing
    session socket; nothing here needs a microphone permission on the phone. */
 import { S, bus, buzz, getHaptics, h, icon, safeArtUrl, syncModalInert, toast } from "./core.js";
-import { send } from "./conn.js";
+import { acquireLevels, levelsActive, releaseLevels } from "./levels.js";
 import { createBeatDetector } from "./beat.js";
 
 const BAND_COUNT = 8;
@@ -246,7 +246,6 @@ function trapFocus(e) {
 function onConn() {
   if (!overlay) return;
   if (S.conn === "online") {
-    send({ type: "levels", on: true });
     if (status === "offline") { status = "waiting"; applyStatus(); }
   } else {
     status = "offline";
@@ -314,7 +313,7 @@ export function openParty() {
   off.push(() => window.visualViewport?.removeEventListener("resize", onViewportResize));
   off.push(bus.on("unpaired", closeParty));
 
-  send({ type: "levels", on: true });
+  acquireLevels("party");
   lastFrame = 0;
   raf = requestAnimationFrame(frame);
   closeBtn.focus({ preventScroll: true });
@@ -323,7 +322,7 @@ export function openParty() {
 export function closeParty() {
   if (!overlay) return;
   buzz();
-  send({ type: "levels", on: false });
+  releaseLevels("party");
   cancelAnimationFrame(raf);
   raf = 0;
   for (const fn of off) { try { fn(); } catch { /* already gone */ } }
@@ -342,7 +341,7 @@ export function closeParty() {
   if (target && target.isConnected && !target.closest("[hidden]") && !target.closest("[inert]")) {
     target.focus({ preventScroll: true });
   }
-  S.levels = null;
+  if (!levelsActive()) S.levels = null;
 }
 
 /* Escape closes it; the key listener is installed once, not per open. */

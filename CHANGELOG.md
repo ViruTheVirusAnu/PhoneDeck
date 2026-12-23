@@ -17,6 +17,24 @@ All notable changes to PhoneDeck will be documented here.
   Android connect screen adds **Find laptops**, lists discovered laptops, and connects only after the user taps
   one. Replies contain only the display name, port, protocol and version — never pairing codes, tokens, device
   lists or configuration. QR scanning and discovery ship in the signed Android `0.2.0` release.
+- **Dynamic Deck Mode.** **Settings → Appearance → Deck style** now offers **Classic** and **Dynamic**. The choice
+  is saved per phone in `localStorage`, applies to the Deck without changing its pages or buttons, and is
+  independent of the colour theme — Aura and Techno keep their skin while Dynamic layers on tactile key depth. In
+  Dynamic mode keys depress and spring back with directional lighting, active and execution feedback, smooth
+  icon transitions, toggle and timer state changes, macro progress bars, app-launch feedback and directional page
+  transitions. A presentation-only lively layer adds restrained ambient light, touch ripples and live-value
+  pulses across the app. It sends nothing to the laptop, respects reduced motion, keeps Classic unchanged and
+  adds no dependency or build step.
+- **Expanded live widgets.** Live widget keys grow from five to 35 display-only widgets: system (CPU gauge,
+  CPU activity graph, RAM, GPU, temperature, network, disk and system overview), time and productivity
+  (digital, analog and world clocks, date calendar, Pomodoro, stopwatch, countdown timer), audio and media (now
+  playing, album art, audio spectrum, volume gauge, media status, audio output), network and connectivity
+  (network speed, Wi-Fi status, connection quality, network traffic) and custom (text, image, progress bar,
+  counter, status indicator, shortcut information). Each widget has a distinct visual style and typed options
+  validated by the laptop; only real telemetry or state is shown, with an explicit unavailable state otherwise.
+  The audio spectrum shares a ref-counted real output-level stream with Party mode, Audio Output reads
+  `/api/outputs` through a 15-second cache, and hidden or removed widgets stop updating. Existing plain widget
+  actions and configs remain valid.
 
 ### Changed
 - The web pairing screen reads only an exact `#pair=<6 digits>` fragment, prefills the one-time code and removes

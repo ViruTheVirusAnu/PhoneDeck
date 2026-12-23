@@ -785,6 +785,84 @@ esac
             page.click("#sheet .actions button.btn.primary")
             page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
 
+            page.click("#screen-deck .deck-editbar button:has-text('Widget')")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.select_option("#sheet select[aria-label='Which one']", "now_playing")
+            assert page.locator("#ed-label").input_value() == "Now playing"
+            page.click("#sheet .actions button.btn.primary")
+            page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+
+            # Expanded live widgets: the editor shows only the fields relevant to the chosen
+            # widget, saves typed options, and widgets render real time/custom/missing telemetry.
+            page.click("#screen-deck .deck-editbar button:has-text('Widget')")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.select_option("#sheet select[aria-label='Which one']", "world_clock")
+            assert page.locator("#ed-widget-style").count() == 1
+            assert page.locator("#ed-widget-timezone").count() == 1
+            assert page.locator("#ed-widget-compact").count() == 1
+            assert page.locator("#ed-widget-duration").count() == 0, "irrelevant options must stay hidden"
+            page.select_option("#ed-widget-style", "large")
+            page.fill("#ed-widget-timezone", "Asia/Tokyo")
+            page.click("#sheet .actions button.btn.primary")
+            page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+            world = page.locator("#screen-deck .grid .tile.is-widget[data-widget='world_clock']")
+            assert world.count() == 1 and world.get_attribute("data-style") == "large"
+            assert re.match(r"\d{2}:\d{2}:\d{2}", world.locator(".widget-value").inner_text())
+            assert world.locator(".widget-sub").inner_text() == "Asia/Tokyo"
+            assert world.locator(".widget-value").get_attribute("title") is None
+            for clock_widget in ("clock", "world_clock"):
+                fits = page.evaluate("""(name) => {
+                    const value = document.querySelector(`#screen-deck .tile.is-widget[data-widget='${name}'] .widget-value`);
+                    return value ? { scroll: value.scrollWidth, client: value.clientWidth,
+                                     text: value.textContent } : null;
+                }""", clock_widget)
+                assert fits and fits["scroll"] <= fits["client"] + 1, f"{clock_widget} value overflows: {fits}"
+
+            page.click("#screen-deck .deck-editbar button:has-text('Widget')")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.select_option("#sheet select[aria-label='Which one']", "progress_bar")
+            page.select_option("#ed-widget-style", "ring")
+            page.fill("#ed-widget-progress", "37")
+            page.fill("#ed-widget-accent", "#ff8800")
+            page.click("#sheet .actions button.btn.primary")
+            page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+            progress_w = page.locator("#screen-deck .grid .tile.is-widget[data-widget='progress_bar']")
+            assert progress_w.count() == 1 and progress_w.get_attribute("data-style") == "ring"
+            assert progress_w.locator(".widget-ring .widget-value").inner_text() == "37%"
+            assert progress_w.locator(".widget-value").evaluate("el => getComputedStyle(el.closest('.tile')).getPropertyValue('--wa').trim()") == "#ff8800"
+
+            page.click("#screen-deck .deck-editbar button:has-text('Widget')")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.select_option("#sheet select[aria-label='Which one']", "countdown_timer")
+            assert page.locator("#ed-widget-duration").count() == 1
+            page.fill("#ed-widget-duration", "2")
+            page.click("#sheet .actions button.btn.primary")
+            page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+            timer_w = page.locator("#screen-deck .grid .tile.is-widget[data-widget='countdown_timer']")
+            assert timer_w.count() == 1 and timer_w.locator(".widget-value").inner_text() == "00:02"
+
+            page.click("#screen-deck .deck-editbar button:has-text('Widget')")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.select_option("#sheet select[aria-label='Which one']", "wifi_status")
+            page.click("#sheet .actions button.btn.primary")
+            page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+            wifi_w = page.locator("#screen-deck .grid .tile.is-widget[data-widget='wifi_status']")
+            assert wifi_w.count() == 1 and "is-unavailable" in (wifi_w.get_attribute("class") or "")
+            assert wifi_w.locator(".widget-value").inner_text() == "Unavailable"
+            assert "does not report Wi-Fi" in wifi_w.locator(".widget-sub").inner_text()
+
+            page.click("#screen-deck .deck-editbar button:has-text('Widget')")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.select_option("#sheet select[aria-label='Which one']", "audio_spectrum")
+            page.select_option("#ed-widget-style", "mirror")
+            page.click("#sheet .actions button.btn.primary")
+            page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+            spectrum_w = page.locator("#screen-deck .grid .tile.is-widget[data-widget='audio_spectrum']")
+            assert spectrum_w.count() == 1 and spectrum_w.locator(".widget-spectrum.mirror i").count() == 8
+            page.wait_for_function(
+                "() => [...document.querySelectorAll(\"#screen-deck .tile.is-widget[data-widget='audio_spectrum'] .widget-spectrum i\")]"
+                ".some((el) => Number(el.style.getPropertyValue('--band')) > 0.01)", timeout=15000)
+
             page.locator("#screen-deck .page-rail button", has_text="Main").click()
             page.wait_for_timeout(200)
             page.click("#screen-deck .tile.add")
@@ -877,12 +955,83 @@ esac
             page.wait_for_function(
                 "() => /%/.test(document.querySelector(\"#screen-deck .tile.is-widget[data-widget='cpu'] .widget-value\")?.textContent || '')",
                 timeout=10000)
+            assert cpu.locator(".tile-meter.widget-meter").count() == 1, "CPU widget must expose its load meter"
+            assert page.evaluate(
+                "() => /^\\d+%$/.test(document.querySelector(\"#screen-deck .tile.is-widget[data-widget='cpu']\")"
+                ".style.getPropertyValue('--level'))"), "CPU widget meter must track the reported load"
+            assert clock.locator(".tile-meter").count() == 0, "clock widget should stay clean without a meter"
+            assert not clock.locator(".widget-name").is_visible(), "clock widget should not repeat a redundant label"
+            assert cpu.locator(".widget-live").count() == 1, "CPU widget must expose its live indicator"
+            now = page.locator("#screen-deck .grid .tile.is-widget[data-widget='now_playing']")
+            assert now.count() == 1, "now playing widget did not render"
+            assert not now.locator(".widget-name").is_visible(), "now playing widget should not repeat a label"
+            page.wait_for_function(
+                "() => { const art = document.querySelector(\"#screen-deck .tile.is-widget[data-widget='now_playing'] .widget-art\");"
+                " return art && art.classList.contains('has-art')"
+                " && /\\/api\\/art\\/[0-9a-f]{24}/.test(art.style.backgroundImage || ''); }", timeout=10000)
+            assert now.locator(".widget-value").inner_text() == "Around the World"
+            assert now.locator(".widget-sub").inner_text() == "Daft Punk · Spotify", now.locator(".widget-sub").inner_text()
+            assert now.get_attribute("title") is None and now.locator(".widget-value").get_attribute("title") == "Around the World"
+            assert page.locator("#screen-deck .grid .tile[data-kind='back']").count() == 1, "back key should be classified"
             widgets_shot = Path(tempfile.gettempdir()) / "phonedeck-widgets.png"
             page.screenshot(path=str(widgets_shot))
+
+            # Timer widgets start paused and toggle from real taps, not network actions.
+            timer_tile = page.locator("#screen-deck .grid .tile.is-widget[data-widget='countdown_timer']")
+            assert timer_tile.get_attribute("role") == "button"
+            assert timer_tile.locator(".widget-value").inner_text() == "00:02"
+            timer_tile.click()
+            page.wait_for_selector("#screen-deck .tile.is-widget[data-widget='countdown_timer'].is-running", timeout=3000)
+            page.wait_for_function(
+                "() => document.querySelector(\"#screen-deck .tile.is-widget[data-widget='countdown_timer'] .widget-value\")"
+                "?.textContent !== '00:02'", timeout=4000)
+            paused_value = timer_tile.locator(".widget-value").inner_text()
+            assert paused_value != "00:02", f"countdown timer did not tick: {paused_value}"
+            timer_tile.click()
+            page.wait_for_function(
+                "() => !document.querySelector(\"#screen-deck .tile.is-widget[data-widget='countdown_timer']\")"
+                ".classList.contains('is-running')", timeout=3000)
+
+            # Typed options round-trip through the laptop's config alongside plain widget actions.
+            saved_cfg = json.loads((Path(tmp.name) / "phonedeck" / "config.json").read_text())
+            by_label = {b.get("label"): b for b in saved_cfg["buttons"]}
+            assert by_label["World clock"]["action"] == {
+                "type": "widget", "value": "world_clock",
+                "options": {"style": "large", "timezone": "Asia/Tokyo"}}, by_label["World clock"]
+            assert by_label["Progress bar"]["action"]["options"] == {
+                "style": "ring", "progress": 37, "accent": "#ff8800"}, by_label["Progress bar"]
+            assert by_label["Countdown timer"]["action"]["options"] == {"duration": 2}, by_label["Countdown timer"]
+            assert by_label["Audio spectrum"]["action"]["options"] == {"style": "mirror"}, by_label["Audio spectrum"]
+            assert by_label["Wi-Fi status"]["action"] == {"type": "widget", "value": "wifi_status"}, by_label["Wi-Fi status"]
+
+            # Remove the temporary expanded widgets again so the layout checks keep the same deck.
+            page.click("#screen-deck button:has-text('Edit deck')")
+            page.wait_for_selector("#screen-deck .grid.editing", timeout=5000)
+            for label in ("World clock", "Progress bar", "Countdown timer", "Wi-Fi status", "Audio spectrum"):
+                page.locator("#screen-deck .grid .tile", has_text=label).click()
+                page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+                page.click("#sheet .actions button.btn.danger:has-text('Delete')")
+                page.wait_for_selector("#dialog:not([hidden])", timeout=5000)
+                page.click("#dialog button:has-text('Delete')")
+                page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+                assert page.locator("#screen-deck .grid .tile", has_text=label).count() == 0, label
+            page.click("#screen-deck button:has-text('Done')")
+            page.wait_for_selector("#screen-deck button:has-text('Edit deck')", timeout=5000)
 
             page.click("#screen-deck .grid .tile:has-text('Back')")
             page.wait_for_function(
                 "() => document.querySelector('#screen-deck h1')?.textContent === 'Main'", timeout=5000)
+            kinds = page.evaluate(
+                "() => [...new Set([...document.querySelectorAll('#screen-deck .grid .tile[data-kind]')]"
+                ".map((t) => t.dataset.kind))]")
+            for kind in ("media", "volume", "app", "lock", "macro", "toggle", "page"):
+                assert kind in kinds, f"missing {kind} tile category: {kinds}"
+            switch = page.locator("#screen-deck .grid .tile[data-kind='toggle']").first
+            assert "is-switch" in (switch.get_attribute("class") or ""), "toggle key must be marked as a switch"
+            assert switch.evaluate("el => getComputedStyle(el, '::before').content") in ('"ON"', '"OFF"'), \
+                "toggle key must show a recognizable ON/OFF badge"
+            assert page.locator("#screen-deck .grid .tile[data-kind='volume'] .tile-meter").count() >= 3, \
+                "volume controls need bottom level indicators"
             page.wait_for_function(
                 "() => [...document.querySelectorAll('#screen-deck .grid .tile')]"
                 ".some(el => el.textContent.includes('Vol up') && el.querySelector('.ico-chip')?.textContent === '🔊'"
@@ -893,11 +1042,190 @@ esac
                 ".some(el => el.textContent.includes('Vol down') && el.querySelector('.ico-chip')?.textContent === '🔇'"
                 " && el.getAttribute('aria-pressed') === 'true'"
                 " && el.style.getPropertyValue('--c') === '#ff7a7a')", timeout=5000)
+            switch_on = page.locator("#screen-deck .grid .tile[data-kind='toggle'].is-active")
+            assert switch_on.count() == 1, "active toggle must light its switch state"
+            assert switch_on.evaluate("el => getComputedStyle(el, '::before').content") == '"ON"', \
+                "active toggle must show an ON badge"
             page.locator("#screen-deck .grid .tile", has_text="Vol down").click()
             page.wait_for_function(
                 "() => [...document.querySelectorAll('#screen-deck .grid .tile')]"
                 ".some(el => el.textContent.includes('Vol up') && el.querySelector('.ico-chip')?.textContent === '🔊'"
                 " && el.getAttribute('aria-pressed') === 'false')", timeout=5000)
+            switch_off = page.locator("#screen-deck .grid .tile[data-kind='toggle']")
+            assert switch_off.evaluate("el => getComputedStyle(el, '::before').content") == '"OFF"', \
+                "inactive toggle must return to an OFF badge"
+
+            # Dynamic Deck Mode: a remembered visual/interaction mode independent of the colour theme.
+            classic_style = page.evaluate("""() => {
+                const tile = document.querySelector("#screen-deck .grid .tile:not(.add)");
+                const cs = getComputedStyle(tile);
+                return { shadow: cs.boxShadow, transitionDuration: cs.transitionDuration };
+            }""")
+            page.click("#nav button[data-screen=settings]")
+            page.wait_for_selector("#screen-settings:not([hidden])", timeout=5000)
+            assert page.locator('.seg[aria-label="Deck style"] button').all_text_contents() == ["Classic", "Dynamic"]
+            assert page.locator('.seg[aria-label="Deck style"] button[aria-pressed="true"]').inner_text() == "Classic"
+            assert page.evaluate("() => document.documentElement.dataset.deckMode") == "classic"
+            assert page.evaluate("() => localStorage.getItem('phonedeck.deck.mode')") is None
+            page.click('.seg[aria-label="Deck style"] button:has-text("Dynamic")')
+            page.wait_for_function("() => document.documentElement.dataset.deckMode === 'dynamic'", timeout=5000)
+            assert page.evaluate("() => localStorage.getItem('phonedeck.deck.mode')") == "dynamic"
+            assert page.locator('.seg[aria-label="Deck style"] button[aria-pressed="true"]').inner_text() == "Dynamic"
+            assert "Tactile hardware keys" in page.locator(".deck-mode-note").inner_text()
+            # The selected theme keeps its colour tokens while Dynamic Deck mode provides key feel.
+            page.click('.seg[aria-label="Theme"] button:has-text("Light")')
+            page.wait_for_function("() => document.documentElement.dataset.theme === 'light'", timeout=5000)
+            assert page.evaluate("() => document.documentElement.dataset.deckMode") == "dynamic"
+            dynamic_light_bg = page.evaluate(
+                "() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()")
+            page.evaluate("""() => {
+                const heading = [...document.querySelectorAll("#screen-settings .sec h2")]
+                    .find((el) => el.textContent.trim() === "Appearance");
+                if (heading) heading.scrollIntoView({ block: "start" });
+            }""")
+            page.wait_for_timeout(200)
+            dynamic_settings_shot = Path(tempfile.gettempdir()) / "phonedeck-settings-dynamic.png"
+            page.screenshot(path=str(dynamic_settings_shot))
+            page.click('.seg[aria-label="Theme"] button:has-text("Dark")')
+            page.wait_for_function("() => document.documentElement.dataset.theme === 'dark'", timeout=5000)
+            page.click("#nav button[data-screen=deck]")
+            page.wait_for_selector("#screen-deck:not([hidden])", timeout=5000)
+            page.set_viewport_size({"width": 390, "height": 844})
+            settle_deck(page)
+            dynamic_style = page.evaluate("""() => {
+                const tile = document.querySelector("#screen-deck .grid .tile:not(.add)");
+                const cs = getComputedStyle(tile);
+                const deck = getComputedStyle(document.querySelector("#screen-deck"));
+                return {
+                    shadow: cs.boxShadow, transitionDuration: cs.transitionDuration,
+                    deckBg: deck.backgroundImage, mode: document.documentElement.dataset.deckMode,
+                    theme: document.documentElement.dataset.theme,
+                    bg: getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
+                };
+            }""")
+            assert dynamic_style["mode"] == "dynamic" and dynamic_style["theme"] == "dark"
+            assert dynamic_style["shadow"] != classic_style["shadow"], "Dynamic mode must add tactile key elevation"
+            assert dynamic_style["transitionDuration"] != classic_style["transitionDuration"], dynamic_style
+            assert "radial-gradient" in dynamic_style["deckBg"], dynamic_style["deckBg"]
+            assert dynamic_light_bg and dynamic_style["bg"] and dynamic_light_bg != dynamic_style["bg"], \
+                "Theme colours must stay as selected while Dynamic Deck mode is active"
+
+            # Real-state category feedback: playing media, switches, macros and page transitions.
+            media_active = page.locator("#screen-deck .grid .tile[data-kind='media'].is-active").first
+            assert media_active.count() == 1, "playing media key should be active"
+            assert media_active.evaluate("el => getComputedStyle(el, '::before').animationName") == "dyn-media-eq"
+            macro_tile = page.locator("#screen-deck .grid .tile[data-kind='macro']").first
+            assert macro_tile.locator(".tile-progress").evaluate("el => getComputedStyle(el).display") == "block"
+            page.locator("#screen-deck .grid .tile", has_text="Vol up").click()
+            page.wait_for_function(
+                "() => document.querySelector('#screen-deck .grid .tile.is-switch')?.classList.contains('is-active')",
+                timeout=5000)
+            switch_active = page.locator("#screen-deck .grid .tile.is-switch.is-active")
+            assert switch_active.evaluate("el => getComputedStyle(el, '::before').content") == '"ON"'
+            assert "transform" in switch_active.evaluate(
+                "el => getComputedStyle(el, '::before').transitionProperty")
+            page.locator("#screen-deck .grid .tile", has_text="Vol down").click()
+            page.wait_for_function(
+                "() => !document.querySelector('#screen-deck .grid .tile.is-switch')?.classList.contains('is-active')",
+                timeout=5000)
+            macro_tile.click()
+            page.wait_for_selector("#screen-deck .grid .tile[data-kind='macro'].ok", timeout=5000)
+            assert page.locator("#screen-deck .grid .tile[data-kind='macro'].ok").evaluate(
+                "el => getComputedStyle(el).animationName") == "dyn-key-ok"
+            page.wait_for_timeout(1100)
+            transition_next = page.evaluate("""() => {
+                const tile = [...document.querySelectorAll("#screen-deck .grid .tile")]
+                    .find((el) => el.textContent.includes("More page"));
+                tile.click();
+                const grid = document.querySelector("#screen-deck .grid");
+                return { title: document.querySelector("#screen-deck h1")?.textContent,
+                         cls: grid.className, anim: getComputedStyle(grid).animationName };
+            }""")
+            assert transition_next["title"] == "More" and "page-enter-next" in transition_next["cls"], transition_next
+            assert transition_next["anim"] == "dyn-page-next", transition_next
+            transition_back = page.evaluate("""() => {
+                const tile = [...document.querySelectorAll("#screen-deck .grid .tile")]
+                    .find((el) => el.dataset.kind === "back");
+                tile.click();
+                const grid = document.querySelector("#screen-deck .grid");
+                return { title: document.querySelector("#screen-deck h1")?.textContent,
+                         cls: grid.className, anim: getComputedStyle(grid).animationName };
+            }""")
+            assert transition_back["title"] == "Main" and "page-enter-back" in transition_back["cls"], transition_back
+            assert transition_back["anim"] == "dyn-page-back", transition_back
+            page.wait_for_timeout(260)
+            settle_deck(page)
+            check_deck_layout(deck_metrics(page), "dynamic portrait deck 390x844")
+            dynamic_deck_shot = Path(tempfile.gettempdir()) / "phonedeck-deck-dynamic.png"
+            page.screenshot(path=str(dynamic_deck_shot))
+            page.set_viewport_size({"width": 844, "height": 390})
+            settle_deck(page)
+            check_deck_layout(deck_metrics(page), "dynamic landscape deck 844x390")
+            page.set_viewport_size({"width": 390, "height": 844})
+            settle_deck(page)
+
+            # Preference persists across a reload without touching the deck configuration.
+            page.evaluate("() => { location.hash = 'deck'; }")
+            page.reload(wait_until="networkidle")
+            page.wait_for_selector("#screen-deck:not([hidden])", timeout=10000)
+            settle_deck(page)
+            assert page.evaluate("() => document.documentElement.dataset.deckMode") == "dynamic"
+            assert page.evaluate("() => localStorage.getItem('phonedeck.deck.mode')") == "dynamic"
+            assert page.locator("#screen-deck .grid .tile[data-kind='macro']").count() == 1, \
+                "deck configuration must survive switching modes"
+            assert page.locator("#screen-deck .page-rail button").count() == 2, "deck pages must survive the reload"
+            assert page.locator("#screen-deck .page-rail button", has_text="Main").count() == 1
+            assert page.locator("#screen-deck .page-rail button", has_text="More").count() == 1
+            assert page.evaluate(
+                "() => getComputedStyle(document.querySelector('#screen-deck .grid .tile:not(.add)')).boxShadow"
+            ) == dynamic_style["shadow"]
+            page.click("#nav button[data-screen=settings]")
+            page.wait_for_selector("#screen-settings:not([hidden])", timeout=5000)
+            assert page.locator('.seg[aria-label="Deck style"] button[aria-pressed="true"]').inner_text() == "Dynamic"
+            page.click("#nav button[data-screen=deck]")
+            page.wait_for_selector("#screen-deck:not([hidden])", timeout=5000)
+            settle_deck(page)
+
+            # Reduced motion turns off Dynamic Deck animations/transitions but keeps mode + navigation.
+            page.emulate_media(reduced_motion="reduce")
+            page.wait_for_timeout(120)
+            reduced = page.evaluate("""() => {
+                const tile = document.querySelector("#screen-deck .grid .tile:not(.add)");
+                const cs = getComputedStyle(tile);
+                const more = [...document.querySelectorAll("#screen-deck .grid .tile")]
+                    .find((el) => el.textContent.includes("More page"));
+                more.click();
+                const grid = document.querySelector("#screen-deck .grid");
+                return { transitionDuration: cs.transitionDuration, anim: getComputedStyle(grid).animationName,
+                         cls: grid.className };
+            }""")
+            durations = [part.strip() for part in reduced["transitionDuration"].split(",") if part.strip()]
+            assert all(part in ("0s", "0ms") for part in durations), reduced
+            assert reduced["anim"] == "none" and "page-enter-next" in reduced["cls"], reduced
+            page.wait_for_function("() => document.querySelector('#screen-deck h1')?.textContent === 'More'", timeout=5000)
+            page.evaluate("""() => {
+                const back = [...document.querySelectorAll("#screen-deck .grid .tile")]
+                    .find((el) => el.dataset.kind === "back");
+                if (back) back.click();
+            }""")
+            page.wait_for_function("() => document.querySelector('#screen-deck h1')?.textContent === 'Main'", timeout=5000)
+            page.emulate_media(reduced_motion="no-preference")
+            page.wait_for_timeout(100)
+
+            # Switch back to Classic: the remembered choice updates without losing the deck.
+            page.click("#nav button[data-screen=settings]")
+            page.wait_for_selector("#screen-settings:not([hidden])", timeout=5000)
+            page.click('.seg[aria-label="Deck style"] button:has-text("Classic")')
+            page.wait_for_function("() => document.documentElement.dataset.deckMode === 'classic'", timeout=5000)
+            assert page.evaluate("() => localStorage.getItem('phonedeck.deck.mode')") == "classic"
+            assert page.locator('.seg[aria-label="Deck style"] button[aria-pressed="true"]').inner_text() == "Classic"
+            assert "Flat, calm keys" in page.locator(".deck-mode-note").inner_text()
+            page.click("#nav button[data-screen=deck]")
+            page.wait_for_selector("#screen-deck:not([hidden])", timeout=5000)
+            settle_deck(page)
+            classic_again = page.evaluate(
+                "() => getComputedStyle(document.querySelector('#screen-deck .grid .tile:not(.add)')).boxShadow")
+            assert classic_again != dynamic_style["shadow"], "Classic mode must remove tactile key elevation"
             page.wait_for_selector("#screen-deck button:has-text('Edit deck')", timeout=5000)
             uploaded = page.locator("#screen-deck .grid .tile", has_text="Uploaded")
             assert uploaded.count() == 1, "uploaded-icon button did not render on the deck"
@@ -920,6 +1248,37 @@ esac
             check_deck_layout(portrait, "portrait deck 390x844")
             assert portrait["fit"] == "fill" and portrait["cols"] == 4, (
                 f"expected a balanced 4-column portrait deck, got {portrait}")
+
+            # Portrait focus: the rotate hint sits in the header gutter and never covers keys.
+            page.click("#screen-deck .deck-actions button:has-text('Focus')")
+            page.wait_for_selector("body.deck-focus", timeout=5000)
+            page.wait_for_function(
+                "() => { const g = document.querySelector('#screen-deck .grid');"
+                " const e = document.querySelector('#screen-deck .deck-focus-btn');"
+                " return g?.dataset.fit && e?.getBoundingClientRect().height >= 44; }", timeout=5000)
+            page.wait_for_selector("#toast.show", timeout=5000)
+            page.wait_for_timeout(240)                 # let the hint finish sliding into the header gutter
+            settle_deck(page)
+            portrait_focus = deck_metrics(page)
+            check_deck_layout(portrait_focus, "portrait focus 390x844")
+            assert portrait_focus["focus"], portrait_focus
+            assert page.evaluate("""() => {
+                const toast = document.querySelector('#toast');
+                const grid = document.querySelector('#screen-deck .grid');
+                const exit = document.querySelector('#screen-deck .deck-focus-btn');
+                if (!toast || !grid || !exit) return false;
+                const t = toast.getBoundingClientRect();
+                const g = grid.getBoundingClientRect();
+                const e = exit.getBoundingClientRect();
+                return t.width > 0 && t.height > 0 && t.top >= 0 && t.left >= 0
+                    && t.bottom <= g.top + 0.5
+                    && (t.right <= e.left - 2 || t.bottom <= e.top + 0.5);
+            }"""), "portrait focus hint must stay above the matrix and clear of Exit"
+            page.click("#screen-deck .deck-focus-btn")
+            page.wait_for_selector("body:not(.deck-focus)", timeout=5000)
+            settle_deck(page)
+            assert page.locator("#nav").is_visible(), "portrait exit must restore navigation"
+            assert not deck_metrics(page)["focus"], "portrait exit must leave focus mode"
 
             # Landscape focus: the compact Exit header stays in flow above a balanced matrix.
             page.evaluate("""() => {
@@ -1017,7 +1376,7 @@ esac
                     f"{width}x{height}: landscape deck overflows the document: {land}")
 
             # Requested deck viewports: balanced matrix and aligned chrome in both modes.
-            for width, height in ((2048, 921), (1920, 1080), (1366, 768), (1024, 768), (844, 390), (568, 240)):
+            for width, height in ((2048, 921), (1920, 1080), (1536, 691), (1366, 768), (1024, 768), (844, 390), (720, 260), (568, 240)):
                 label = f"{width}x{height}"
                 page.set_viewport_size({"width": width, "height": height})
                 settle_deck(page)
@@ -1507,10 +1866,20 @@ esac
                 page.evaluate("""(theme) => {
                     localStorage.setItem('phonedeck.theme', theme === 'aura' ? 'dark' : theme);
                     localStorage.setItem('phonedeck.aura', theme === 'aura' ? '1' : '0');
+                    localStorage.setItem('phonedeck.deck.mode',
+                        theme === 'aura' || theme === 'techno' ? 'dynamic' : 'classic');
                     location.hash = 'dashboard';
                 }""", theme_name)
                 page.reload(wait_until="networkidle")
                 page.wait_for_selector("#screen-dashboard:not([hidden])", timeout=10000)
+                expected_mode = "dynamic" if theme_name in ("aura", "techno") else "classic"
+                assert page.evaluate("() => document.documentElement.dataset.deckMode") == expected_mode, \
+                    f"{theme_name} must keep its deck mode preference"
+                actual_theme = page.evaluate("() => document.documentElement.dataset.theme")
+                if theme_name == "system":
+                    assert actual_theme in ("dark", "light"), f"system theme resolved to {actual_theme}"
+                else:
+                    assert actual_theme == theme_name, f"{theme_name} theme lost with deck mode: {actual_theme}"
                 for width, height in ((280, 653), (320, 568), (844, 390), (1280, 900)):
                     page.set_viewport_size({"width": width, "height": height})
                     page.wait_for_timeout(200)
@@ -1546,7 +1915,11 @@ esac
                         assert dims["width"] == dims["expectedWidth"], (where, dims)
                         assert dims["height"] == dims["expectedHeight"], (where, dims)
 
-            page.evaluate("() => { localStorage.setItem('phonedeck.theme', 'dark'); localStorage.setItem('phonedeck.aura', '0'); }")
+            page.evaluate("""() => {
+                localStorage.setItem('phonedeck.theme', 'dark');
+                localStorage.setItem('phonedeck.aura', '0');
+                localStorage.setItem('phonedeck.deck.mode', 'classic');
+            }""")
             page.set_viewport_size({"width": 390, "height": 844})
 
             # Pair screen: no token, no overflow, card and controls fit on a fold cover and a tablet.
@@ -1596,10 +1969,11 @@ esac
             assert not errors, "browser errors: " + "; ".join(errors)
             browser.close()
 
-        print("UI smoke OK — five screens, live telemetry + graphs, fan Auto/Max, audio output/mixer/scenes, multi-action buttons, page/back/toggle keys, live clock/CPU widgets, starter decks + profile export, real icons, drag reorder, context triggers, adaptive landscape focus deck, live capabilities, app mixer + scenes, Party mode audio levels, Aura + Techno modes, Add app/command, Tools, no browser errors")
+        print("UI smoke OK — five screens, live telemetry + graphs, fan Auto/Max, audio output/mixer/scenes, multi-action buttons, page/back/toggle keys, live + expanded widgets with options/real/missing data, Dynamic + Classic deck modes, starter decks + profile export, real icons, drag reorder, context triggers, adaptive landscape focus deck, live capabilities, app mixer + scenes, Party mode audio levels, Aura + Techno modes, Add app/command, Tools, no browser errors")
         print(f"screenshot: {dashboard_shot} (dashboard), {cooling_shot} (cooling), {audio_shot} (audio), "
               f"{graphs_shot} (graphs), {deck_shot} (deck), {macro_shot} (multi-action editor), {toggle_shot} "
-              f"(toggle editor), {icon_shot} (icon upload), {widgets_shot} (live widgets), {deck_tools_shot} (deck tools), "
+              f"(toggle editor), {icon_shot} (icon upload), {widgets_shot} (live widgets), "
+              f"{dynamic_deck_shot} (dynamic deck), {dynamic_settings_shot} (dynamic settings), {deck_tools_shot} (deck tools), "
               f"{focus_shot} (landscape focus), {aura_shot} (aura), {aura_deck_shot} (aura deck), "
               f"{aura_settings_shot} (aura settings), {techno_boot_shot} (techno boot), {techno_shot} (techno), "
               f"{techno_deck_shot} (techno deck), {techno_settings_shot} (techno settings), "
