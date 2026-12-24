@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>PhoneDeck — Your phone is the deck.</title>
-  <meta name="description" content="PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux: tactile Dynamic Deck mode, 35 live widgets, audio mixer, telemetry, Party mode and themes. Open source, no cloud, no account.">
+  <meta name="description" content="PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux, Windows or macOS: tactile Dynamic Deck mode, 35 live widgets, audio control, telemetry, Party mode and themes. Open source, no cloud, no account.">
   <meta name="theme-color" content="#0d1117">
   <meta name="color-scheme" content="dark">
   <meta name="author" content="ViruTheVirusAnu">
@@ -15,12 +15,12 @@
   <meta property="og:site_name" content="PhoneDeck">
   <meta property="og:locale" content="en_US">
   <meta property="og:title" content="PhoneDeck — Your phone is the deck.">
-  <meta property="og:description" content="A LAN-only, open-source control deck for your Linux laptop. Tactile Dynamic Deck mode, 35 live widgets, audio, telemetry and Party mode — no cloud, no account.">
+  <meta property="og:description" content="A LAN-only, open-source control deck for your Linux, Windows or macOS desktop. Tactile Dynamic Deck mode, 35 live widgets, audio, telemetry and Party mode — no cloud, no account.">
   <meta property="og:url" content="https://viruthevirusanu.github.io/PhoneDeck/">
   <meta property="og:image" content="https://viruthevirusanu.github.io/PhoneDeck/assets/og.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="PhoneDeck — Your phone is the deck.">
-  <meta name="twitter:description" content="A LAN-only, open-source control deck for your Linux laptop with tactile deck modes and 35 live widgets.">
+  <meta name="twitter:description" content="A LAN-only, open-source control deck for your Linux, Windows or macOS desktop with tactile deck modes and 35 live widgets.">
   <meta name="twitter:image" content="https://viruthevirusanu.github.io/PhoneDeck/assets/og.png">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="sitemap" type="application/xml" href="sitemap.xml">
@@ -34,7 +34,7 @@
         "@id": "https://viruthevirusanu.github.io/PhoneDeck/#website",
         "name": "PhoneDeck",
         "url": "https://viruthevirusanu.github.io/PhoneDeck/",
-        "description": "PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux: tactile Dynamic Deck mode, 35 live widgets, audio mixer, telemetry, Party mode and themes.",
+        "description": "PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux, Windows or macOS: tactile Dynamic Deck mode, 35 live widgets, audio control, telemetry, Party mode and themes.",
         "inLanguage": "en",
         "publisher": { "@id": "https://viruthevirusanu.github.io/PhoneDeck/#author" }
       },
@@ -49,10 +49,10 @@
         "@id": "https://viruthevirusanu.github.io/PhoneDeck/#app",
         "name": "PhoneDeck",
         "url": "https://viruthevirusanu.github.io/PhoneDeck/",
-        "description": "A LAN-only, open-source control deck for Linux. Deck keys, 35 live widgets, audio mixer, telemetry, Party mode and haptics, controlled from a phone or mobile browser — no cloud, no account.",
+        "description": "A LAN-only, open-source control deck for Linux, Windows and macOS. Deck keys, 35 live widgets, audio control, telemetry, Party mode and haptics, controlled from a phone or mobile browser — no cloud, no account.",
         "applicationCategory": "UtilitiesApplication",
         "applicationSubCategory": "Remote Control",
-        "operatingSystem": "Linux, Android",
+        "operatingSystem": "Linux, Windows, macOS, Android",
         "softwareVersion": "2.8.0",
         "license": "https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/LICENSE",
         "isAccessibleForFree": true,
@@ -69,9 +69,10 @@
           "Customisable deck keys with fixed action descriptors",
           "Tactile Dynamic Deck mode alongside calm Classic keys",
           "35 display-only live widgets across system, time, audio, network and custom data",
-          "PipeWire audio mixer",
-          "Live system telemetry",
-          "Party mode with media and lighting",
+          "Master volume on Linux, Windows and macOS; PipeWire output switching and per-app mixer on Linux",
+          "Live system telemetry on Linux, Windows and macOS",
+          "Party mode with media, lighting and beat haptics",
+          "App discovery and command templates for Linux, Windows and macOS",
           "Custom themes, Aura lighting, haptics and Techno mode"
         ],
         "author": { "@id": "https://viruthevirusanu.github.io/PhoneDeck/#author" }
@@ -90,10 +91,10 @@
           },
           {
             "@type": "Question",
-            "name": "Which Linux setups are supported?",
+            "name": "Which desktop systems are supported?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "PhoneDeck is built and tested on CachyOS with KDE Plasma on Wayland and PipeWire. Optional helpers unlock extras: playerctl for media, wl-clipboard for the clipboard bridge, kdotool for app-triggered pages on KDE Wayland, and the HP helper for cooling controls. The installer's preflight check tells you what is missing."
+              "text": "PhoneDeck runs on Linux, Windows and macOS. Linux keeps the full integration set and the installer, built and tested on CachyOS with KDE Plasma on Wayland and PipeWire; optional helpers unlock extras such as playerctl, wl-clipboard, kdotool and the HP fan helper. Windows and macOS run manually from source with Python 3.10+ and use native tools: Windows Core Audio, PowerShell clipboard and media keys; macOS osascript, pbcopy/pbpaste and afplay. Linux-only extras such as HP fan control, PipeWire output switching and the app mixer, Party mode audio reactivity and Wi-Fi widget telemetry show an explicit Unavailable state elsewhere."
             }
           },
           {
@@ -178,21 +179,21 @@
       <div class="hero-bg" aria-hidden="true"></div>
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> LAN-only · Linux + Android</p>
+          <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> LAN-only · Linux · Windows · macOS · Android</p>
           <h1 id="hero-title">Your phone is <span class="grad">the deck.</span></h1>
-          <p class="lede">PhoneDeck turns an Android phone into a touch control surface for your Linux desktop&nbsp;— tactile deck keys, 35 live widgets, an audio mixer, telemetry, Party mode and serious haptics. No cloud. No account. Just your Wi-Fi.</p>
+          <p class="lede">PhoneDeck turns an Android phone into a touch control surface for your Linux, Windows or macOS desktop&nbsp;— tactile deck keys, 35 live widgets, audio control, telemetry, Party mode and serious haptics. No cloud. No account. Just your Wi-Fi.</p>
           <div class="hero-cta">
             <a class="btn btn-primary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.2.0/app-release.apk">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
               Download APK <span class="btn-tag">beta</span>
             </a>
-            <a class="btn btn-secondary" href="#setup">Install on Linux</a>
+            <a class="btn btn-secondary" href="#setup">Install PhoneDeck</a>
             <a class="btn btn-ghost" href="https://github.com/ViruTheVirusAnu/PhoneDeck" rel="noopener">View source <span aria-hidden="true">↗</span></a>
           </div>
           <ul class="hero-facts" aria-label="Highlights">
+            <li>Linux · Windows · macOS</li>
+            <li>35 live widgets</li>
             <li>LAN-only</li>
-            <li>PipeWire audio</li>
-            <li>KDE Plasma Wayland</li>
             <li>MIT licensed</li>
           </ul>
           <p class="hero-fine">Free &amp; open source · Android app v0.2.0 (Android 8.0+) · web UI in any mobile browser</p>
@@ -230,7 +231,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
               </span>
               <h3>Deck engine with real depth</h3>
-              <p>Multi-page decks with folder and back keys. Buttons can fire media, volume, allowlisted apps and commands, two-state toggles, or multi-action sequences of up to ten steps. Switch between calm Classic keys and tactile Dynamic Deck Mode with spring release, directional lighting, depth and live category feedback. Add 35 display-only live widgets across system, time, audio, network and custom data — each with its own style and explicit unavailable states.</p>
+              <p>Multi-page decks with folder and back keys. Buttons can fire media, volume, allowlisted apps and commands, two-state toggles, or multi-action sequences of up to ten steps. Switch between calm Classic keys and tactile Dynamic Deck Mode with spring release, directional lighting, depth and live category feedback. Add 35 display-only live widgets across system, time, audio, network and custom data — grouped and filterable in the picker, with gauge styles, Wi-Fi status from real Linux wireless telemetry, timer lap/skip/reset controls and explicit unavailable states.</p>
               <ul class="tag-row" aria-label="Deck extras">
                 <li>Dynamic Deck mode</li>
                 <li>35 live widgets</li>
@@ -273,7 +274,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M16 9.5a4 4 0 0 1 0 5m2.5-7.5a7.5 7.5 0 0 1 0 10"/></svg>
             </span>
             <h3>Audio Control Center</h3>
-            <p>Master volume, output device switching and a per-app PipeWire mixer. Mute everything at once, then save the mix as a scene and bring it back with one tap.</p>
+            <p>Master volume on Linux, Windows and macOS, plus output device switching and a per-app PipeWire mixer on Linux. Mute everything at once, then save the mix as a scene and bring it back with one tap; other platforms show an explicit Unavailable state.</p>
             <div class="mini-audio" aria-hidden="true">
               <div class="mini-audio-top">
                 <span class="mini-pill"><span class="mini-note">♪</span> Built-in Audio Analog Stereo</span>
@@ -295,7 +296,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3L12 3Z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8L19 15Z"/></svg>
             </span>
             <h3>Party mode with beat haptics</h3>
-            <p>Bars or Glow light shows driven by the laptop's own output monitor — never the microphone. Album art sits dimmed behind the show, and an optional haptic pulse lands on detected bass hits, with a remembered on/off toggle.</p>
+            <p>On Linux with PipeWire, Bars or Glow light shows are driven by the laptop's own output monitor — never the microphone. Album art sits dimmed behind the show, and an optional haptic pulse lands on detected bass hits, with a remembered on/off toggle. On Windows and macOS the overlay opens and reports audio reactivity as unavailable.</p>
           </article>
 
           <article class="feature feature--7 feature--themes">
@@ -332,7 +333,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l4-6 4 3 4-8 4 5h2"/><path d="M3 21h18"/></svg>
             </span>
             <h3>Live telemetry &amp; cooling</h3>
-            <p>CPU, memory, temperature, network and disk graphs, plus fan RPM and uptime. On supported HP laptops, the optional helper adds safe Auto and Max fan control.</p>
+            <p>CPU, memory, temperature, network and disk graphs, plus fan RPM and uptime — from Linux procfs/sysfs, native Windows APIs or macOS sysctl and vm_stat. On supported HP laptops, the optional Linux helper adds safe Auto and Max fan control.</p>
             <svg class="spark" viewBox="0 0 240 54" preserveAspectRatio="none" aria-hidden="true">
               <defs>
                 <linearGradient id="sparkFill" x1="0" y1="0" x2="0" y2="1">
@@ -366,7 +367,7 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>
             </span>
             <h3>Apps, commands &amp; tools</h3>
-            <p>Pull in discovered <code>.desktop</code> apps from system, Flatpak, Snap and Nix paths. Build allowlisted commands and templates, use the clipboard bridge and soundboard, and import or export deck profiles. Every action is still checked on the laptop.</p>
+            <p>Pull in discovered apps: XDG <code>.desktop</code> entries (including Flatpak, Snap and Nix) on Linux, Start menu apps on Windows, and <code>.app</code> bundles on macOS. Build allowlisted commands with platform templates, use the clipboard bridge and soundboard, and import or export deck profiles. Every action is still checked by the laptop.</p>
             <ul class="tag-row" aria-label="Tool features">
               <li>Haptics: Light / Normal / Strong</li>
               <li>Clipboard bridge</li>
@@ -521,7 +522,7 @@
         <div class="section-head" data-reveal>
           <p class="eyebrow">Install</p>
           <h2 id="setup-title">Running in three steps.</h2>
-          <p>One laptop service, one phone browser (or the beta Android app), same Wi-Fi. Built and tested on CachyOS, KDE Plasma Wayland and PipeWire.</p>
+          <p>One desktop service, one phone browser (or the beta Android app), same Wi-Fi. Linux keeps the full installer and integration set; Windows and macOS run from source.</p>
         </div>
 
         <div class="setup-grid">
@@ -529,8 +530,8 @@
             <li class="step">
               <span class="step-num" aria-hidden="true">1</span>
               <div class="step-body">
-                <h3>Install the service on Linux</h3>
-                <p>Clone the repo and run the installer. It stages a private Python venv, installs a user service, starts it and rolls back cleanly if anything fails.</p>
+                <h3>Install on Linux (or run from source on Windows/macOS)</h3>
+                <p>On Linux, clone the repo and run the installer: it stages a private Python venv, installs a user service, starts it and rolls back cleanly if anything fails. On Windows and macOS, install the three requirements into a venv and run <code>python -m phonedeck</code> manually — no installer or service script is shipped yet.</p>
                 <div class="codeblock">
                   <pre><code>git clone https://github.com/ViruTheVirusAnu/PhoneDeck.git
 cd PhoneDeck
@@ -538,14 +539,14 @@ bash scripts/preflight.sh
 bash install.sh</code></pre>
                   <button class="copy-btn" type="button" aria-label="Copy install commands">Copy</button>
                 </div>
-                <p class="hint">Optional helpers from your package manager: <code>playerctl</code> for media, <code>wl-clipboard</code> for clipboard, <code>kdotool</code> for app-triggered pages on KDE Wayland. PipeWire is required for audio and Party mode.</p>
+                <p class="hint">Linux helpers: <code>playerctl</code> for media, <code>wl-clipboard</code> for clipboard, <code>kdotool</code> for app-triggered pages on KDE Wayland. PipeWire is required for output switching, the app mixer and Party audio. Windows/macOS use built-in native tools and run the CLI as <code>python -m phonedeck.cli ...</code>.</p>
               </div>
             </li>
             <li class="step">
               <span class="step-num" aria-hidden="true">2</span>
               <div class="step-body">
                 <h3>Pair your phone</h3>
-                <p>Run this on the laptop. It prints a one-time 6-digit code and the LAN address to open on your phone — for example <code>http://192.168.1.23:8765</code>. Or type the address into the Android app.</p>
+                <p>Run this on the laptop (on Windows/macOS use <code>python -m phonedeck.cli pair</code>). It prints a one-time 6-digit code and the LAN address to open on your phone — for example <code>http://192.168.1.23:8765</code>. Or type the address into the Android app.</p>
                 <div class="codeblock">
                   <pre><code>phonedeck pair</code></pre>
                   <button class="copy-btn" type="button" aria-label="Copy pair command">Copy</button>
@@ -562,10 +563,10 @@ bash install.sh</code></pre>
                   <pre><code>phonedeck devices
 phonedeck allow &lt;id&gt; manage    # apps &amp; commands
 phonedeck allow &lt;id&gt; input     # clipboard bridge
-phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
+phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max (Linux)</code></pre>
                   <button class="copy-btn" type="button" aria-label="Copy capability commands">Copy</button>
                 </div>
-                <p class="hint">Run <code>phonedeck allow &lt;id&gt; &lt;cap&gt;</code> with the device id from the first command. Changes apply to a connected phone immediately.</p>
+                <p class="hint">Run <code>phonedeck allow &lt;id&gt; &lt;cap&gt;</code> with the device id from the first command (on Windows/macOS use <code>python -m phonedeck.cli allow ...</code>). Changes apply to a connected phone immediately.</p>
               </div>
             </li>
           </ol>
@@ -595,12 +596,12 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
               </div>
               <div class="flow-arrow" aria-hidden="true">↓</div>
               <ul class="flow-list">
-                <li><code>playerctl</code> MPRIS media &amp; album art</li>
-                <li><code>wpctl</code> PipeWire volume &amp; outputs</li>
-                <li><code>pw-cat</code> output monitor for Party</li>
-                <li><code>wl-copy</code> / xclip clipboard bridge</li>
-                <li>Soundboard files under your home</li>
-                <li><code>phonedeck-fan</code> optional HP helper</li>
+                <li>Linux: <code>playerctl</code>, PipeWire <code>wpctl</code> / <code>pw-cat</code>, <code>wl-copy</code> / xclip</li>
+                <li>Windows: Core Audio, media keys, PowerShell clipboard, <code>winsound</code> / MCI</li>
+                <li>macOS: <code>osascript</code>, <code>pbcopy</code>/<code>pbpaste</code>, <code>afplay</code>, <code>lsappinfo</code></li>
+                <li>Apps: XDG <code>.desktop</code>, Start menu, <code>.app</code> bundles</li>
+                <li>Page triggers: <code>kdotool</code>, Win32 foreground window, <code>lsappinfo</code></li>
+                <li><code>phonedeck-fan</code> optional HP helper on Linux</li>
               </ul>
               <p class="flow-foot">Private-network requests only. Forwarded headers are ignored, so a reverse proxy can't spoof loopback.</p>
             </div>
@@ -625,7 +626,7 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
           </article>
           <article class="sec-card">
             <h3>Pairing that expires</h3>
-            <p>One-time 6-digit codes last five minutes, are rate-limited per IP and globally, and burn after repeated wrong guesses. Only a SHA-256 hash of each device token is stored, in a <code>0600</code> file.</p>
+            <p>One-time 6-digit codes last five minutes, are rate-limited per IP and globally, and burn after repeated wrong guesses. Only a SHA-256 hash of each device token is stored in the per-user config directory (private file permissions on Linux/macOS; user-profile ACLs on Windows).</p>
           </article>
           <article class="sec-card">
             <h3>No shell from the phone</h3>
@@ -633,7 +634,7 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
           </article>
           <article class="sec-card">
             <h3>Capabilities are opt-in</h3>
-            <p>Paired phones start with deck only. <code>manage</code> unlocks apps and commands, <code>input</code> unlocks the clipboard bridge and <code>thermal</code> unlocks HP fan control — each granted explicitly from the laptop.</p>
+            <p>Paired phones start with deck only. <code>manage</code> unlocks apps and commands, <code>input</code> unlocks the clipboard bridge and <code>thermal</code> unlocks HP fan control on supported Linux laptops — each granted explicitly from the laptop.</p>
           </article>
           <article class="sec-card">
             <h3>Confirm before running</h3>
@@ -701,8 +702,8 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
             <p>No. The phone talks only to the PhoneDeck service on your laptop over your local network. There is no cloud service or account, and neither the app nor this site includes analytics. If your player reports a public album-art URL, the laptop fetches it on demand with timeout, size and address guards; local art stays local.</p>
           </details>
           <details>
-            <summary>Which Linux setups are supported?</summary>
-            <p>PhoneDeck is built and tested on CachyOS with KDE Plasma on Wayland and PipeWire. Optional helpers unlock extras: <code>playerctl</code> for media, <code>wl-clipboard</code> for the clipboard bridge, <code>kdotool</code> for app-triggered pages on KDE Wayland, and the HP helper for cooling controls. The installer's preflight check tells you what is missing.</p>
+            <summary>Which desktop systems are supported?</summary>
+            <p>PhoneDeck runs on Linux, Windows and macOS. Linux keeps the full integration set and the installer, built and tested on CachyOS with KDE Plasma on Wayland and PipeWire; optional helpers unlock extras such as <code>playerctl</code>, <code>wl-clipboard</code>, <code>kdotool</code> and the HP fan helper. Windows and macOS run manually from source with Python 3.10+ and use native tools: Windows Core Audio, PowerShell clipboard and media keys; macOS <code>osascript</code>, <code>pbcopy</code>/<code>pbpaste</code> and <code>afplay</code>. Linux-only extras such as HP fan control, PipeWire output switching and the app mixer, Party mode audio reactivity and Wi-Fi widget telemetry show an explicit Unavailable state elsewhere.</p>
           </details>
           <details>
             <summary>Do I have to install the Android app?</summary>
@@ -737,7 +738,7 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
             <img src="favicon.svg" width="30" height="30" alt="" class="brand-mark">
             <span>PhoneDeck</span>
           </a>
-          <p>Your phone is the deck. A LAN-only, open-source control surface for your Linux laptop.</p>
+          <p>Your phone is the deck. A LAN-only, open-source control surface for your Linux, Windows or macOS desktop.</p>
           <p class="footer-fine">No cloud. No accounts. No trackers.</p>
         </div>
         <nav class="footer-col" aria-label="Site">
@@ -768,7 +769,7 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max</code></pre>
       </div>
       <div class="footer-bottom">
         <span>MIT © 2026 ViruTheVirusAnu</span>
-        <span>Built for Linux, Android and your own LAN.</span>
+        <span>Built for Linux, Windows, macOS, Android and your own LAN.</span>
       </div>
     </div>
   </footer>
