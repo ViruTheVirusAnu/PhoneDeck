@@ -1,6 +1,6 @@
 /* Audio Control Center: master volume, output device, per-app mixer and saved scenes
    in one dashboard card. Everything is backed by the existing REST endpoints; this
-   module only renders what the laptop reports and never talks to PipeWire directly. */
+   module only renders what the laptop reports and never talks to audio tools directly. */
 import { S, bus, buzz, closeSheet, confirmDialog, h, icon, openSheet, skeleton, syncDisabled, textDialog, toast } from "./core.js";
 import { api, perform, send } from "./conn.js";
 
@@ -38,7 +38,7 @@ function scenePill(preset, onApply) {
 async function openOutputSheet(getOutputs, reload, paintCard) {
   if (!online()) { toast("Not connected to your laptop", "error"); return; }
   const list = h("div", { class: "list output-list" });
-  const note = h("p", { class: "muted" }, "Only outputs WirePlumber reports are listed.");
+  const note = h("p", { class: "muted" }, "Only output devices reported by the laptop are listed.");
   const refresh = h("button", { class: "btn small", type: "button", "data-need": "conn" },
     icon("refresh"), "Refresh");
   const sheet = h("div", { class: "audio-sheet" },
@@ -51,17 +51,17 @@ async function openOutputSheet(getOutputs, reload, paintCard) {
     const data = getOutputs();
     if (!data) {
       list.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "Reading outputs"),
-        "Asking WirePlumber for the current devices."));
+        "Asking the laptop for its output devices."));
       return;
     }
     if (!data.available) {
       list.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "Output switching unavailable"),
-        data.reason || "wpctl is not installed on the laptop."));
+        data.reason || "Output switching is unavailable on the laptop."));
       return;
     }
     if (!Array.isArray(data.outputs) || !data.outputs.length) {
       list.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "No output devices"),
-        "WirePlumber did not report any sinks."));
+        "The laptop did not report any output devices."));
       return;
     }
     list.replaceChildren(...data.outputs.map((o) => {
@@ -252,7 +252,7 @@ async function openMixerSheet() {
     signature = `${status}|${data ? data.available : ""}|${ids}`;
     if (status === "loading" && !data) {
       list.replaceChildren(skeleton(64), skeleton(64));
-      note.textContent = "Reading app audio from WirePlumber…";
+      note.textContent = "Reading app audio from the laptop…";
     } else if (status === "error") {
       list.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "Could not read app volumes"),
         "Check the connection and try again."));
@@ -260,7 +260,7 @@ async function openMixerSheet() {
     } else if (!data || !data.available) {
       list.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "Mixer unavailable"),
         data && data.reason ? `The laptop cannot control app audio: ${data.reason}.`
-          : "PipeWire tools (pw-dump, wpctl) were not found on the laptop."));
+          : "The app volume mixer is unavailable on this laptop."));
       note.textContent = "";
     } else if (!data.streams.length) {
       list.replaceChildren(h("div", { class: "empty" }, h("strong", {}, "Nothing is playing"),
@@ -481,7 +481,7 @@ export function audioCard(full = false) {
     else if (outputsStatus === "error") note.textContent = "Could not read the laptop's output devices.";
     else if (outputs && !outputs.available) note.textContent = outputs.reason || "Output switching is unavailable.";
     else if (current) note.textContent = `Playing through ${current.name}.`;
-    else note.textContent = "WirePlumber did not report an output device.";
+    else note.textContent = "The laptop did not report an output device.";
   }
 
   function paintScenes() {

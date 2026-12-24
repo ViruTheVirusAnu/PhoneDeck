@@ -684,6 +684,78 @@ class TestStage1Navigation(unittest.TestCase):
             self.assertIn(rule, self.style_css, rule)
         self.assertIn('id="i-image"', self.index_html)
 
+    def test_followup_wifi_styles_timers_and_grouped_picker_contracts(self):
+        system_src = (REPO_ROOT / "phonedeck" / "system.py").read_text(encoding="utf-8")
+        self.assertIn('"wifi": _wifi_info(),', system_src)
+        self.assertIn("def _parse_wireless_table(text):", system_src)
+        self.assertIn("def _wifi_info(net_base=Path(\"/sys/class/net\"), proc_wireless=\"/proc/net/wireless\"):", system_src)
+        wifi_body = system_src.split("def _wifi_info(", 1)[1].split("\ndef _rate(", 1)[0]
+        self.assertNotIn("subprocess", wifi_body)
+        self.assertIn('"signal_dbm"', wifi_body)
+        self.assertIn('if connected and level is not None else None', wifi_body)
+
+        for needle in (
+            "export const WIDGET_CATEGORY_LABELS = {",
+            "export const WIDGET_CATEGORY_ORDER = [\"system\", \"time\", \"media\", \"network\", \"custom\"];",
+            "export const widgetCategory = (value) => WIDGET_CATEGORIES[value] || \"custom\";",
+            "if (value === \"wifi_status\") {",
+            "const wifi = s.wifi;",
+            "primary: \"Disconnected\", secondary: wifi.interface || \"Wi-Fi adapter\"",
+            "primary: \"Unavailable\", secondary: \"Laptop does not report Wi-Fi\"",
+            "const wifiNote = wifi && wifi.connected && wifi.quality != null",
+            "level: grade === \"Good\" ? 92 : grade === \"Lagging\" ? 55 : 20",
+            "const breakSeconds = kind === \"pomodoro_timer\" ? Math.max(1, Math.round(totalSeconds / 5)) : 0;",
+            "const reset = () => {",
+            "const lap = () => {",
+            "const skip = () => {",
+            "laps.push(current - lapStart);",
+            "phase = phase === \"focus\" ? \"break\" : \"focus\";",
+            "notice = `${finished} done · ${phase === \"focus\" ? \"Focus\" : \"Break\"} ready`;",
+            "const timerAction = (text, ariaLabel, handler) => {",
+            "class: \"timer-action\"",
+            '"aria-label": ariaLabel',
+            "timerLap = timerAction(\"Lap\", \"Record stopwatch lap\"",
+            "timerReset = timerAction(\"Reset\", \"Reset countdown timer\"",
+            "timerSkip = timerAction(\"Skip\", \"Switch Pomodoro phase\"",
+            "timerActions = timer && !onTap ? h(\"div\", { class: \"timer-actions\" }) : null;",
+            "t.classList.toggle(\"is-break\", Boolean(valueKey === \"pomodoro_timer\" && view.phase === \"break\"));",
+            "t.dataset.phase = view.phase || \"\";",
+            "if (timerLap) timerLap.disabled = !view.canLap;",
+            "if (timerReset) timerReset.disabled = !view.canReset;",
+            "const toggleTimer = () => { buzz(); timer.toggle(); update(true); };",
+        ):
+            self.assertIn(needle, self.widgets_js, needle)
+        # Style controls cover each system gauge.
+        for gauge in ("cpu_gauge", "ram_monitor", "gpu_monitor", "temperature_monitor", "disk_monitor"):
+            self.assertRegex(self.widgets_js, rf"{gauge}: \[\"style\"(?:, [^\]]*)?\],")
+        self.assertIn('data-style": opts.style || ""', self.widgets_js)
+
+        for needle in (
+            "import { WIDGETS, WIDGET_CATEGORY_LABELS, WIDGET_CATEGORY_ORDER, WIDGET_ICONS,",
+            "widgetCategory, widgetDefaults, widgetOptionsEditor } from \"./widgets.js\";",
+            'const widgetPicker = h("div", { class: "widget-picker", hidden: true });',
+            'role: "group", "aria-label": "Widget category"',
+            "widgetCategoryFilter = value;",
+            "paintWidgetChoices(\"\", true);",
+            "const paintWidgetChoices = (preferred = \"\", selectOnChange = false) => {",
+            "h(\"optgroup\", { label }, items.map(([value, name]) => h(\"option\", { value }, name)))",
+            "if (selectOnChange && valSel.value !== before) applyWidgetSelection();",
+            "widgetPicker.hidden = !isWidget;",
+            "h(\"div\", { class: \"field\" }, h(\"label\", { for: \"ed-type\" }, \"What it does\"), typeSel, widgetPicker, valSel,",
+        ):
+            self.assertIn(needle, self.deck_js, needle)
+        for rule in (
+            ".widget-picker { margin-top: 8px; }",
+            ".widget-picker .chips button {",
+            ".tile.is-widget.is-timer-widget { gap: clamp(1px, 1.2cqi, 4px);",
+            ".timer-actions { display: flex;",
+            ".timer-action { display: inline-flex;",
+            ".timer-action:disabled { opacity: .38;",
+            ".tile.is-widget.is-break .widget-value { color: var(--ok); }",
+            ".tile-row .tile.is-widget .timer-actions { display: none; }",
+        ):
+            self.assertIn(rule, self.style_css, rule)
+
     def test_adaptive_shell_canvas_resize_hooks(self):
         for src in (self.aura_js, self.techno_js):
             self.assertIn("window.visualViewport?.addEventListener(\"resize\", sync, { passive: true })", src)

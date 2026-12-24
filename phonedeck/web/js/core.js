@@ -161,11 +161,12 @@ export function toast(message, kind = "info") {
 
 /* ---------- state-driven disabling ----------
    data-need="conn"   needs a live connection
-   data-need="player" also needs a media player on the laptop
-   data-need="mixer"  also needs a working volume mixer */
+   data-need="player" also needs a media player or system media keys on the laptop
+   data-need="mixer"  also needs a working master volume control */
 export function syncDisabled(root = document) {
   const online = S.conn === "online";
-  const ok = { conn: online, player: online && Boolean(S.np && S.np.player), mixer: online && Boolean(S.vol) };
+  const player = Boolean(S.np && (S.np.player || S.np.controllable));
+  const ok = { conn: online, player: online && player, mixer: online && Boolean(S.vol) };
   for (const el of $$("[data-need]", root)) el.disabled = !ok[el.dataset.need];
 }
 

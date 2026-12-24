@@ -17,7 +17,7 @@ import shutil
 import sys
 from array import array
 
-from . import system
+from . import compat, system
 
 log = logging.getLogger("phonedeck.levels")
 
@@ -125,6 +125,9 @@ async def _first_monitor():
 
 async def monitor_target():
     """The PipeWire node to record: the default sink's monitor, or any monitor as a fallback."""
+    if not compat.is_linux():
+        raise LevelsError("Party mode audio reactivity requires PipeWire on Linux and is unavailable "
+                          f"on {compat.platform_name()}")
     sink = await _default_sink_name()
     if sink:
         return f"{sink}.monitor"
@@ -198,6 +201,9 @@ class LevelSource:
         proc = None
         self._reason = None
         try:
+            if not compat.is_linux():
+                raise LevelsError("Party mode audio reactivity requires PipeWire on Linux and is "
+                                  f"unavailable on {compat.platform_name()}")
             if not shutil.which("pw-cat"):
                 raise LevelsError("pw-cat is not installed (package: pipewire)")
             target = await monitor_target()

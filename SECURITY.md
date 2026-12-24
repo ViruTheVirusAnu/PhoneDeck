@@ -9,11 +9,11 @@ This document outlines the security model of PhoneDeck, records security improve
 Unlike web applications that store personal user records (emails, passwords, databases), PhoneDeck's primary security objective is **Execution Control & Hardware Protection**.
 
 ### The Protected Assets
-1. **Operating System Execution**: PhoneDeck invokes `systemd-run --user` to spawn detached desktop processes (terminals, browsers, tools).
-2. **Session & System State**: Allowlisted actions can execute commands such as locking the desktop session (`loginctl lock-session`).
-3. **Audio Routing**: WirePlumber/PipeWire mixer commands (`wpctl`) directly manipulate system sink volumes and mute states.
-4. **Configuration Integrity**: The dashboard allows saving deck layouts, button bindings, and visual elements to `~/.config/phonedeck/config.json`.
-5. **Thermal / Fan Hardware**: The optional HP fan helper can switch the laptop between the driver's automatic and maximum fan modes. It is isolated behind a separate `thermal` capability and accepts only fixed arguments.
+1. **Operating System Execution**: PhoneDeck spawns allowlisted desktop processes detached from the service (`systemd-run --user` on Linux, ShellExecute for single-target entries on Windows, `open`/detached children on macOS).
+2. **Session & System State**: Allowlisted actions can execute fixed commands such as locking the desktop session (`loginctl lock-session` on Linux, `rundll32`/PowerShell on Windows, `osascript` on macOS).
+3. **Audio Control**: Platform volume and mixer backends directly manipulate output volume and mute states (`wpctl`/PipeWire on Linux, Core Audio on Windows, `osascript` on macOS).
+4. **Configuration Integrity**: The dashboard allows saving deck layouts, button bindings, and visual elements to `config.json` in the per-user config directory (`~/.config/phonedeck` on Linux, `%APPDATA%\PhoneDeck` on Windows, `~/Library/Application Support/PhoneDeck` on macOS).
+5. **Thermal / Fan Hardware**: On supported Linux laptops the optional HP fan helper can switch between the driver's automatic and maximum fan modes. It is isolated behind a separate `thermal` capability and accepts only fixed arguments.
 
 ### The Boundary: Local Area Network (LAN)
 PhoneDeck runs on port `8765`. On any shared network (home Wi-Fi with IoT devices, dormitories, coffee shops, or guest networks), the local subnet is **not a trusted security perimeter**. Without cryptographic pairing and capability checks:
@@ -89,20 +89,22 @@ When adding features, refactoring, or generating code for PhoneDeck, **all futur
 1. **Never Remove or Bypass Token Verification**:
    Endpoints in `server.py` that modify state or layout (`/api/layout`, `/api/devices/*`) MUST call `require_token(request)`. WebSocket connections in `session.py` MUST require an initial `auth` handshake message.
 2. **Never Execute Arbitrary Shell Strings**:
-   PhoneDeck relies on fixed allowlists (`cfg["apps"]` and `cfg["commands"]`). Commands must always be represented as tokenized argument lists (`argv: list[str]`) and resolved via `shutil.which`. The client phone sends only entry IDs, never shell commands.
+   PhoneDeck relies on fixed allowlists (`cfg["apps"]` and `cfg["commands"]`). Commands must always be represented as tokenized argument lists (`argv: list[str]`) and resolved via `shutil.which` (on Windows, a single-target entry not found on `PATH` may use `os.startfile` for App Paths or registered URI handlers). The client phone sends only entry IDs, never shell commands.
 3. **Preserve Capability Checks (`has_cap`)**:
    Action execution in `session.py` must verify device permissions (`deck`, `manage`, `input`, `thermal`) against `auth.has_cap(device_id, cap)` before invocation. `thermal` is off by default and only covers the two fixed fan modes below. Multi-action buttons are validated step by step: nested macros are refused, and every step's capability is collected and checked before the first step runs, so a sequence cannot escalate beyond its individual actions.
 4. **Maintain Localhost Restriction for Administrative Endpoints**:
    Local endpoints (`/api/local/*`) must enforce loopback origin (`127.0.0.1` or `::1`) and the internal `X-PhoneDeck-CLI: 1` header via `require_local()`.
 5. **Atomic File Operations**:
-   All configuration and device writes must use atomic write patterns (`atomic_write_json`) and preserve file permissions (`0o600`).
+   All configuration and device writes must use atomic write patterns (`atomic_write_json`) and preserve private permissions where the platform supports POSIX modes (`0o600` files / `0o700` config directories on Linux and macOS via `compat.restrict_file`/`compat.restrict_path`). Windows stores files under the user-profile `%APPDATA%\PhoneDeck` directory and relies on its ACLs; do not weaken those paths or add world-readable locations.
 6. **Never Address Raw System IDs from the Phone**:
    Identifiers that map to live system objects (PipeWire stream/node ids, icon ids) must be validated server-side
    against a list or registry before use. A phone must never be able to name an arbitrary system object.
 7. **Audio Capture Is Output-Only and Opt-In**:
-   Party mode may only record the monitor of the default output (`pw-cat --record --target <sink>.monitor`),
-   never a microphone or an arbitrary source. Capture starts only when a paired phone with `deck` explicitly
-   sends `{"type":"levels","on":true}` and must stop when the last such phone leaves.
+   Party mode audio capture is available only on Linux PipeWire and may only record the monitor of the default output
+   (`pw-cat --record --target <sink>.monitor`), never a microphone or an arbitrary source. Capture starts only when a
+   paired phone with `deck` explicitly sends `{"type":"levels","on":true}` and must stop when the last such phone
+   leaves. On Windows/macOS the levels path must return an explicit unavailable state without attempting microphone
+   access.
 8. **Fan Writes Stay Behind Fixed Descriptors**:
    The phone may only ask for `auto` or `max`; it can never supply a duty cycle, fan index or shell text. The
    installed `/usr/local/libexec/phonedeck-fan` helper validates that one argument, finds the HP hwmon chip,
@@ -127,7 +129,7 @@ When adding features, refactoring, or generating code for PhoneDeck, **all futur
 
 For users seeking maximum security:
 - **Encrypted Transport**: For remote access outside trusted home networks, use an encrypted overlay mesh like **Tailscale** or **WireGuard** rather than port-forwarding.
-- **Firewall Isolation**: Ensure your local firewall (e.g. `ufw` or `firewalld`) permits traffic on port `8765` only from known LAN subnets (`192.168.0.0/16` or `10.0.0.0/8`).
+- **Firewall Isolation**: Ensure your local firewall (e.g. `ufw` or `firewalld` on Linux, Windows Firewall, or the macOS Application Firewall) permits traffic on TCP `8765` (and UDP `8766` for optional LAN discovery) only from known LAN subnets (`192.168.0.0/16` or `10.0.0.0/8`).
 
 ---
 

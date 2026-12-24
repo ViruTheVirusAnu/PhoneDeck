@@ -10,6 +10,7 @@ import os
 import shutil
 from pathlib import Path
 
+from . import compat
 from .errors import ActionError
 
 HWMON_ROOT = Path(os.environ.get("PHONEDECK_FAN_HWMON", "/sys/class/hwmon"))
@@ -46,6 +47,17 @@ def status(base=None, helper=None):
     """Read-only fan status for the phone.  Safe to call from the state poller."""
     base = Path(base or HWMON_ROOT)
     helper = Path(helper or HELPER)
+    if not compat.is_linux():
+        return {
+            "supported": False,
+            "control": False,
+            "manual": False,
+            "mode": None,
+            "fans": [],
+            "helper": False,
+            "ready": False,
+            "reason": "Fan control is only available on Linux laptops with an HP hwmon controller",
+        }
     chip = find_controller(base)
     helper_ok = helper.is_file() and os.access(helper, os.X_OK)
     if chip is None:
@@ -120,6 +132,8 @@ async def set_mode(mode):
     mode = str(mode or "").strip().lower()
     if mode not in VALUES:
         raise ActionError("Fan mode must be 'auto' or 'max'")
+    if not compat.is_linux():
+        raise ActionError("Fan control is only available on Linux laptops with an HP hwmon controller")
     chip = find_controller()
     if chip is None or not (chip / "pwm1_enable").exists():
         raise ActionError("This laptop does not expose an HP fan mode")

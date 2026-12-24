@@ -42,9 +42,13 @@ export const WIDGET_CATEGORIES = {
   text_display: "custom", image_display: "custom", progress_bar: "custom", counter: "custom",
   status_indicator: "custom", shortcut_info: "custom",
 };
+export const WIDGET_CATEGORY_LABELS = {
+  system: "System", time: "Time", media: "Media", network: "Network", custom: "Custom",
+};
+export const WIDGET_CATEGORY_ORDER = ["system", "time", "media", "network", "custom"];
 const WIDGET_NAMES = new Map(WIDGETS);
 const widgetLabel = (value) => WIDGET_NAMES.get(value) || "Widget";
-const widgetCategory = (value) => WIDGET_CATEGORIES[value] || "custom";
+export const widgetCategory = (value) => WIDGET_CATEGORIES[value] || "custom";
 
 const DEFAULT_OPTIONS = {
   style: "", metric: "auto", refresh: 2, accent: "", warn: 80, critical: 95, compact: false,
@@ -96,11 +100,11 @@ const WIDGET_FIELDS = {
   stopwatch: ["accent", "compact"],
   countdown_timer: ["duration", "accent", "compact"],
   cpu: ["accent", "warn", "critical", "compact"],
-  cpu_gauge: ["accent", "warn", "critical", "compact"],
-  ram_monitor: ["accent", "warn", "critical", "compact"],
-  gpu_monitor: ["accent", "warn", "critical", "compact"],
-  temperature_monitor: ["metric", "accent", "warn", "critical", "compact"],
-  disk_monitor: ["accent", "warn", "critical", "compact"],
+  cpu_gauge: ["style", "accent", "warn", "critical", "compact"],
+  ram_monitor: ["style", "accent", "warn", "critical", "compact"],
+  gpu_monitor: ["style", "accent", "warn", "critical", "compact"],
+  temperature_monitor: ["style", "metric", "accent", "warn", "critical", "compact"],
+  disk_monitor: ["style", "accent", "warn", "critical", "compact"],
   network_monitor: ["style", "refresh", "accent", "compact"],
   network_speed: ["metric", "refresh", "accent", "compact"],
   network_traffic: ["metric", "refresh", "accent", "compact"],
@@ -217,7 +221,8 @@ export function widgetOptionsEditor(value, current, onChange) {
         value === "world_clock" ? "IANA name, for example Asia/Tokyo. Blank shows UTC."
           : "IANA name, for example Asia/Tokyo. Blank uses this phone's timezone.")
       : key === "image" ? h("p", { class: "helper-text" }, "Use an uploaded icon path on this laptop, or leave blank to use the key icon.")
-      : key === "duration" ? h("p", { class: "helper-text" }, "Seconds. Tap the timer key to start, pause or reset it.")
+      : key === "duration" ? h("p", { class: "helper-text" },
+        "Seconds. Tap the timer key to start or pause; use the buttons to lap, skip or reset.")
       : null;
     box.append(h("div", { class: "field" }, h("label", { for: id }, labels[key] || key), input, helper));
   }
@@ -295,8 +300,11 @@ export function mediaCard(full = false) {
   register(el, () => {
     const np = S.np || {};
     const playing = np.status === "Playing";
-    title.textContent = np.title || (np.player ? "Nothing playing" : "No media player");
-    sub.textContent = np.title ? (np.artist || np.player) : np.player ? `${np.player} is open` : "Start Spotify or any media player on your laptop";
+    const controllable = Boolean(np.player || np.controllable);
+    title.textContent = np.title || (controllable ? "Nothing playing" : "No media player");
+    sub.textContent = np.title ? (np.artist || np.player) : np.player ? `${np.player} is open`
+      : np.controllable ? "System media keys control the active app"
+      : "Start Spotify or any media player on your laptop";
     const url = np.art ? safeArtUrl(np.art) : "";
     art.style.backgroundImage = url ? `url(${JSON.stringify(url)})` : "";
     art.replaceChildren(...(url ? [] : [icon("music")]));
@@ -844,6 +852,7 @@ function widgetView(value, opts = DEFAULT_OPTIONS, label = "") {
   const s = S.sys || {};
   const np = S.np || {};
   const app = appName(np.player);
+  const controllable = Boolean(np.player || np.controllable);
   if (value === "clock" || value === "digital_clock" || value === "world_clock") {
     const tz = opts.timezone || (value === "world_clock" ? "UTC" : "");
     const fmt = timeFmtFor(tz, true);
@@ -910,7 +919,17 @@ function widgetView(value, opts = DEFAULT_OPTIONS, label = "") {
   }
   if (value === "wifi_status") {
     if (!S.sys) return { primary: "—", secondary: "Waiting for laptop", unavailable: true };
-    return { primary: "Unavailable", secondary: "Laptop does not report Wi-Fi", unavailable: true };
+    const wifi = s.wifi;
+    if (!wifi) return { primary: "Unavailable", secondary: "Laptop does not report Wi-Fi", unavailable: true };
+    if (!wifi.connected) {
+      return { primary: "Disconnected", secondary: wifi.interface || "Wi-Fi adapter", unavailable: true, level: null };
+    }
+    const quality = wifi.quality != null && Number.isFinite(Number(wifi.quality))
+      ? Math.max(0, Math.min(100, Math.round(Number(wifi.quality)))) : null;
+    const detail = [wifi.interface, wifi.signal_dbm != null ? `${wifi.signal_dbm} dBm` : null]
+      .filter(Boolean).join(" · ");
+    return { primary: quality == null ? "Connected" : `${quality}%`,
+      secondary: detail || "Wi-Fi connected", level: quality };
   }
   if (value === "connection_quality") {
     if (S.conn !== "online") {
@@ -919,7 +938,10 @@ function widgetView(value, opts = DEFAULT_OPTIONS, label = "") {
     }
     const age = S.lastSync ? Date.now() - S.lastSync : 0;
     const grade = age < 5000 ? "Good" : age < 15000 ? "Lagging" : "Stale";
-    return { primary: grade, secondary: `Synced ${S.lastSync ? ago(S.lastSync) : "just now"}`,
+    const wifi = s.wifi;
+    const wifiNote = wifi && wifi.connected && wifi.quality != null
+      ? ` · Wi-Fi ${Math.max(0, Math.min(100, Math.round(Number(wifi.quality))))}%` : "";
+    return { primary: grade, secondary: `Synced ${S.lastSync ? ago(S.lastSync) : "just now"}${wifiNote}`,
       level: grade === "Good" ? 92 : grade === "Lagging" ? 55 : 20 };
   }
   if (value === "disk_monitor") {
@@ -947,14 +969,15 @@ function widgetView(value, opts = DEFAULT_OPTIONS, label = "") {
       return { primary: np.title, secondary: [np.artist, app].filter(Boolean).join(" · ") || "Now playing",
                playing: np.status === "Playing" };
     }
-    return { primary: np.player ? "Nothing playing" : "No player",
-             secondary: app || "Open a player", playing: false };
+    return { primary: controllable ? "Nothing playing" : "No player",
+             secondary: app || (np.controllable ? "System media keys" : "Open a player"), playing: false };
   }
   if (value === "media_status") {
     if (np.title) {
       return { primary: np.title, secondary: `${np.status || "Open"}${app ? ` · ${app}` : ""}`, playing: np.status === "Playing" };
     }
-    return { primary: np.player ? "Nothing playing" : "No player", secondary: app || "Open a player", playing: false };
+    return { primary: controllable ? "Nothing playing" : "No player",
+             secondary: app || (np.controllable ? "System media keys" : "Open a player"), playing: false };
   }
   if (value === "audio_output") {
     if (S.conn !== "online") return { primary: "—", secondary: "Offline", unavailable: true };
@@ -1003,31 +1026,61 @@ function widgetView(value, opts = DEFAULT_OPTIONS, label = "") {
 function makeTimer(kind, opts) {
   const totalSeconds = kind === "stopwatch" ? 0
     : Math.max(1, Number(opts.duration) || (kind === "pomodoro_timer" ? 1500 : 300));
-  const totalMs = totalSeconds * 1000;
+  const breakSeconds = kind === "pomodoro_timer" ? Math.max(1, Math.round(totalSeconds / 5)) : 0;
   let running = false;
+  let phase = "focus";
+  let notice = "";
+  const phaseMs = () => (kind === "pomodoro_timer" && phase === "break" ? breakSeconds : totalSeconds) * 1000;
+  let totalMs = phaseMs();
   let endAt = Date.now() + totalMs;
   let remaining = totalMs;
   let elapsed = 0;
   let lastStart = Date.now();
+  let lapStart = 0;
+  const laps = [];
+  const stopwatchElapsed = (now) => elapsed + (running ? Math.max(0, now - lastStart) : 0);
   const view = () => {
     const now = Date.now();
     if (kind === "stopwatch") {
-      if (running) elapsed += now - lastStart;
-      lastStart = now;
-      return { primary: timerText(Math.floor(elapsed / 1000)),
-        secondary: running ? "Tap to pause" : "Tap to start", level: null, running };
+      if (running) { elapsed += now - lastStart; lastStart = now; }
+      const lastLap = laps.length ? laps[laps.length - 1] : null;
+      return { primary: timerText(Math.floor(elapsed / 1000)), phase: "focus",
+        secondary: lastLap != null ? `Lap ${laps.length} · ${timerText(Math.floor(lastLap / 1000))}`
+          : running ? "Tap to pause" : "Tap to start",
+        level: null, running, canLap: running && elapsed > lapStart, canReset: elapsed > 0 || laps.length > 0 };
     }
     if (running) {
       remaining = Math.max(0, endAt - now);
-      if (remaining <= 0) running = false;
+      if (remaining <= 0) {
+        running = false;
+        if (kind === "pomodoro_timer") {
+          const finished = phase === "focus" ? "Focus" : "Break";
+          phase = phase === "focus" ? "break" : "focus";
+          totalMs = phaseMs();
+          remaining = totalMs;
+          notice = `${finished} done · ${phase === "focus" ? "Focus" : "Break"} ready`;
+        }
+      }
     }
     const done = remaining <= 0;
-    const secs = remaining / 1000;
     const level = Math.max(0, Math.min(100, Math.round(((totalMs - remaining) / totalMs) * 100)));
-    const label = kind === "pomodoro_timer" ? "Focus" : "Countdown";
-    return { primary: timerText(secs),
-      secondary: done ? "Done · tap to reset" : running ? `${label} · tap to pause` : "Paused · tap to start",
-      level, running, done };
+    if (kind === "pomodoro_timer") {
+      const label = phase === "break" ? "Break" : "Focus";
+      return { primary: timerText(remaining / 1000), phase,
+        secondary: notice || (running ? `${label} · tap to pause` : `${label} · tap to start`),
+        level, running, done: Boolean(notice) || done, canReset: remaining < totalMs || running || Boolean(notice) };
+    }
+    return { primary: timerText(remaining / 1000), phase: "focus",
+      secondary: done ? "Done · tap to reset" : running ? "Countdown · tap to pause" : "Paused · tap to start",
+      level, running, done, canReset: remaining < totalMs || running || done };
+  };
+  const reset = () => {
+    const now = Date.now();
+    if (kind === "stopwatch") {
+      elapsed = 0; lastStart = now; lapStart = 0; laps.length = 0; running = false;
+      return;
+    }
+    totalMs = phaseMs(); remaining = totalMs; endAt = now + totalMs; notice = ""; running = false;
   };
   const toggle = () => {
     const now = Date.now();
@@ -1046,9 +1099,26 @@ function makeTimer(kind, opts) {
     } else {
       endAt = now + remaining;
       running = true;
+      notice = "";
     }
   };
-  return { view, toggle };
+  const lap = () => {
+    if (kind !== "stopwatch") return;
+    const current = stopwatchElapsed(Date.now());
+    if (current <= lapStart) return;
+    laps.push(current - lapStart);
+    lapStart = current;
+  };
+  const skip = () => {
+    if (kind !== "pomodoro_timer") return;
+    phase = phase === "focus" ? "break" : "focus";
+    totalMs = phaseMs();
+    remaining = totalMs;
+    endAt = Date.now() + totalMs;
+    notice = "";
+    running = false;
+  };
+  return { view, toggle, reset, lap, skip };
 }
 
 function makeAnalogClock(opts) {
@@ -1109,6 +1179,35 @@ function widgetTile(b, onTap) {
   head.append(...[art || iconChip(b, b.icon), h("span", { class: "widget-name" }, label),
     valueKey === "cpu" ? h("span", { class: "widget-live", "aria-hidden": "true" }) : null].filter(Boolean));
 
+  const timer = ["pomodoro_timer", "stopwatch", "countdown_timer"].includes(valueKey) ? makeTimer(valueKey, opts) : null;
+  const timerAction = (text, ariaLabel, handler) => {
+    const button = h("button", { class: "timer-action", type: "button", "aria-label": ariaLabel }, text);
+    button.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      handler();
+      update(true);
+    });
+    button.addEventListener("keydown", (e) => e.stopPropagation());
+    return button;
+  };
+  const timerActions = timer && !onTap ? h("div", { class: "timer-actions" }) : null;
+  let timerLap = null, timerReset = null, timerSkip = null;
+  if (timerActions) {
+    if (valueKey === "stopwatch") {
+      timerLap = timerAction("Lap", "Record stopwatch lap", () => { buzz(); timer.lap(); });
+      timerReset = timerAction("Reset", "Reset stopwatch", () => { buzz(); timer.reset(); });
+      timerActions.append(timerLap, timerReset);
+    } else if (valueKey === "pomodoro_timer") {
+      timerSkip = timerAction("Skip", "Switch Pomodoro phase", () => { buzz(); timer.skip(); });
+      timerReset = timerAction("Reset", "Reset Pomodoro timer", () => { buzz(); timer.reset(); });
+      timerActions.append(timerSkip, timerReset);
+    } else {
+      timerReset = timerAction("Reset", "Reset countdown timer", () => { buzz(); timer.reset(); });
+      timerActions.append(timerReset);
+    }
+  }
+
   const ringGauge = ["cpu_gauge", "ram_monitor", "gpu_monitor", "temperature_monitor", "disk_monitor", "volume_gauge",
     "progress_bar"].includes(valueKey) && opts.style !== "linear" && opts.style !== "minimal";
   const hasMeter = ["cpu", "volume", "cpu_gauge", "ram_monitor", "gpu_monitor", "temperature_monitor",
@@ -1158,6 +1257,7 @@ function widgetTile(b, onTap) {
     // The visual already sits above the value; keep the order readable for assistive tech.
   }
   if (meter) children.push(meter);
+  if (timerActions) children.push(timerActions);
   children.push(h("span", { class: "tile-state", "aria-hidden": "true" }));
   const t = h("div", { class: "tile is-widget", "data-widget": valueKey,
     "data-category": widgetCategory(valueKey), "data-style": opts.style || "" }, children);
@@ -1172,7 +1272,6 @@ function widgetTile(b, onTap) {
     art.classList.toggle("has-art", Boolean(url));
     art.replaceChildren(...(url ? [] : [icon("music")]));
   };
-  const timer = ["pomodoro_timer", "stopwatch", "countdown_timer"].includes(valueKey) ? makeTimer(valueKey, opts) : null;
   const spectrumEl = spectrum;
   let alive = true;
 
@@ -1221,6 +1320,14 @@ function widgetTile(b, onTap) {
     t.classList.toggle("is-active", Boolean(view.playing || (timer && view.running)));
     t.classList.toggle("is-running", Boolean(timer && view.running));
     t.classList.toggle("is-done", Boolean(timer && view.done));
+    t.classList.toggle("is-break", Boolean(valueKey === "pomodoro_timer" && view.phase === "break"));
+    t.dataset.phase = view.phase || "";
+    if (timerActions) {
+      if (timerLap) timerLap.disabled = !view.canLap;
+      if (timerReset) timerReset.disabled = !view.canReset;
+      if (timerSkip) timerSkip.setAttribute("aria-label",
+        `Switch to ${view.phase === "break" ? "focus" : "break"}`);
+    }
     t.classList.toggle("is-muted", Boolean(view.muted));
     t.classList.toggle("has-status", Boolean(view.state));
     t.dataset.state = view.state || "";
@@ -1266,7 +1373,7 @@ function widgetTile(b, onTap) {
   if (valueKey === "audio_spectrum") requestAnimationFrame(() => { syncSpectrums(); paintSpectrum(); });
   else if (canvas || analog) requestAnimationFrame(() => { if (alive) update(); });
   if (timer && !onTap) {
-    const toggleTimer = () => { timer.toggle(); update(); };
+    const toggleTimer = () => { buzz(); timer.toggle(); update(true); };
     t.classList.add("is-timer-widget");
     t.setAttribute("role", "button");
     t.setAttribute("tabindex", "0");
@@ -1393,8 +1500,10 @@ export function deckStrip() {
   register(el, () => {
     const np = S.np || {};
     const playing = np.status === "Playing";
-    title.textContent = np.title || (np.player ? "Nothing playing" : "No player");
-    sub.textContent = np.title ? (np.artist || np.player || "") : np.player ? np.player : "Open a player";
+    const controllable = Boolean(np.player || np.controllable);
+    title.textContent = np.title || (controllable ? "Nothing playing" : "No player");
+    sub.textContent = np.title ? (np.artist || np.player || "")
+      : np.player ? np.player : np.controllable ? "System media keys" : "Open a player";
     const url = np.art ? safeArtUrl(np.art) : "";
     art.style.backgroundImage = url ? `url(${JSON.stringify(url)})` : "";
     art.replaceChildren(...(url ? [] : [icon("music")]));

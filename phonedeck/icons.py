@@ -25,6 +25,8 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from . import compat
+
 log = logging.getLogger("phonedeck.icons")
 
 ICON_ID_RE = re.compile(r"^[0-9a-f]{24}$")
@@ -318,12 +320,25 @@ def _pixmap_index(root: str) -> dict[str, Path]:
     return result
 
 
+def _is_absolute_ref(ref: str) -> bool:
+    if ref.startswith("/") or ref.startswith("file://"):
+        return True
+    if len(ref) >= 3 and ref[0].isalpha() and ref[1] == ":" and ref[2] in ("\\", "/"):
+        return True
+    try:
+        return Path(ref).is_absolute()
+    except (OSError, ValueError):
+        return False
+
+
 def _from_absolute(ref: str) -> Path | None:
     if ref.startswith("file://"):
         try:
             ref = unquote(urlparse(ref).path)
         except ValueError:
             return None
+        if compat.is_windows() and len(ref) >= 3 and ref[0] == "/" and ref[2] == ":":
+            ref = ref[1:]
     path = Path(ref).expanduser()
     if not path.is_absolute():
         return None
@@ -409,7 +424,7 @@ def save_custom_icon(data: bytes) -> str:
     if not path.exists():
         fd, tmp_name = tempfile.mkstemp(prefix=".icon-", suffix=".tmp", dir=directory)
         try:
-            os.fchmod(fd, 0o600)
+            compat.restrict_file(fd)
             with os.fdopen(fd, "wb") as f:
                 f.write(data)
                 f.flush()
@@ -439,7 +454,7 @@ def resolve_icon(ref: str) -> Path | None:
         return None
     if ref.startswith("custom:"):
         return _custom_path(ref)
-    if ref.startswith("/") or ref.startswith("file://"):
+    if _is_absolute_ref(ref):
         return _from_absolute(ref)
     if not ICON_NAME_RE.match(ref):
         return None

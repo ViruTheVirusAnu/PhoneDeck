@@ -1,15 +1,22 @@
-"""Linux application discovery (XDG .desktop files) and command template provider.
+r"""Desktop application discovery and command template provider.
 
-Safely discovers installed desktop applications and Flatpak applications according to the
-XDG Desktop Entry Specification, without invoking shell commands or shell=True.
+Linux discovers XDG .desktop files and Flatpak/Snap/Nix applications without a shell.
+Windows lists Start menu apps through PowerShell and launches them through
+``explorer.exe shell:AppsFolder\...``; macOS scans installed ``.app`` bundles.
 """
 
+import hashlib
+import json
 import logging
 import os
+import plistlib
 import re
 import shlex
 import shutil
+import subprocess
 from pathlib import Path
+
+from . import compat
 
 
 log = logging.getLogger("phonedeck.discovery")
@@ -73,7 +80,7 @@ def map_icon(icon_name="", categories="", name="", exe=""):
 
     if "firefox" in combined:
         return "🦊"
-    if any(k in words for k in ["chrome", "chromium", "brave", "edge", "opera", "browser", "webbrowser"]):
+    if any(k in words for k in ["chrome", "chromium", "brave", "edge", "opera", "browser", "webbrowser", "safari"]):
         return "🌐"
     if any(k in words for k in ["spotify", "rhythmbox", "audacious", "music"]) or ("audio" in words and "video" not in words):
         return "🎧"
@@ -81,7 +88,7 @@ def map_icon(icon_name="", categories="", name="", exe=""):
         return "🎬"
     if "audio" in words:
         return "🎧"
-    if any(k in words for k in ["terminal", "konsole", "kitty", "alacritty", "xterm", "console", "foot"]):
+    if any(k in words for k in ["terminal", "konsole", "kitty", "alacritty", "xterm", "console", "foot", "iterm"]):
         return "⌨️"
     if any(k in words for k in ["code", "vsc", "sublime", "editor", "kate", "gedit", "nvim", "vim", "development", "ide"]):
         return "💻"
@@ -89,7 +96,7 @@ def map_icon(icon_name="", categories="", name="", exe=""):
         return "💬"
     if any(k in words for k in ["steam", "game", "gaming", "lutris", "heroic", "retroarch"]):
         return "🎮"
-    if any(k in words for k in ["dolphin", "nautilus", "thunar", "file", "files", "folder", "nemo", "filemanager"]):
+    if any(k in words for k in ["dolphin", "nautilus", "thunar", "file", "files", "folder", "nemo", "filemanager", "finder"]):
         return "📁"
     if any(k in words for k in ["gimp", "inkscape", "krita", "paint", "drawing"]):
         return "🎨"
@@ -245,11 +252,172 @@ def parse_desktop_file(path: Path, applications_dir=None, include_hidden=False, 
     }
 
 
+_WIN_START_APPS_SCRIPT = (
+    "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
+    "Get-StartApps | Select-Object Name, AppID | ConvertTo-Json -Compress"
+)
+
+
+def _capture(argv, timeout=4.0):
+    """Run a fixed probing command and return stdout as UTF-8, or '' on failure."""
+    try:
+        done = subprocess.run(argv, capture_output=True, timeout=timeout,
+                              encoding="utf-8", errors="replace", **compat.no_window_kwargs())
+    except (OSError, subprocess.TimeoutExpired, ValueError):
+        return ""
+    return done.stdout if done.returncode == 0 else ""
+
+
+def _windows_powershell():
+    return shutil.which("powershell.exe") or shutil.which("powershell") or shutil.which("pwsh")
+
+
+def _parse_windows_start_apps(text, explorer=None):
+    """Turn `Get-StartApps | ConvertTo-Json` output into app entries."""
+    text = (text or "").lstrip("\ufeff").strip()
+    if not text:
+        return []
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return []
+    if isinstance(data, dict):
+        data = [data]
+    if not isinstance(data, list):
+        return []
+    if explorer is None:
+        explorer = shutil.which("explorer.exe") or shutil.which("explorer")
+    available = bool(explorer)
+    exe = explorer or "explorer.exe"
+    apps, seen = [], set()
+    for item in data:
+        if not isinstance(item, dict):
+            continue
+        appid = str(item.get("AppID") or item.get("appid") or "").strip()
+        name = " ".join(str(item.get("Name") or item.get("name") or "").replace("\x00", " ").split())
+        if not appid or not name or appid in seen:
+            continue
+        seen.add(appid)
+        app_id = "win_" + hashlib.sha1(appid.encode("utf-8")).hexdigest()[:12]
+        apps.append({
+            "id": app_id,
+            "desktop_id": app_id,
+            "name": name[:80],
+            "icon": map_icon(appid, "", name, appid),
+            "icon_raw": "",
+            "argv": [exe, f"shell:AppsFolder\\{appid}"],
+            "comment": "Start menu app",
+            "categories": [],
+            "available": available,
+            "hidden": False,
+            "terminal": False,
+        })
+    apps.sort(key=lambda a: (a["name"].lower(), a["desktop_id"]))
+    return apps
+
+
+def _scan_windows_apps():
+    powershell = _windows_powershell()
+    if not powershell:
+        return []
+    out = _capture([powershell, "-NoProfile", "-NonInteractive", "-Command", _WIN_START_APPS_SCRIPT],
+                   timeout=8.0)
+    return _parse_windows_start_apps(out)
+
+
+def get_macos_application_dirs():
+    """Return the usual macOS application folders that exist on this Mac."""
+    home = Path.home()
+    candidates = [
+        Path("/Applications"),
+        home / "Applications",
+        Path("/System/Applications"),
+        Path("/System/Applications/Utilities"),
+        Path("/Applications/Utilities"),
+    ]
+    seen, result = set(), []
+    for path in candidates:
+        try:
+            key = str(path.resolve()) if path.exists() else str(path)
+        except OSError:
+            key = str(path)
+        if key in seen or not path.is_dir():
+            continue
+        seen.add(key)
+        result.append(path)
+    return result
+
+
+def parse_macos_app(path, open_exe=None):
+    """Build a discovered-app entry from an ``.app`` bundle, or None when unreadable."""
+    path = Path(path)
+    if not path.is_dir() or path.suffix.lower() != ".app":
+        return None
+    info = {}
+    plist = path / "Contents" / "Info.plist"
+    if plist.is_file():
+        try:
+            with plist.open("rb") as f:
+                loaded = plistlib.load(f)
+            if isinstance(loaded, dict):
+                info = loaded
+        except Exception as e:
+            log.debug("Could not read macOS Info.plist %s: %s", plist, e)
+    bundle = str(info.get("CFBundleIdentifier") or "")
+    name = str(info.get("CFBundleDisplayName") or info.get("CFBundleName") or path.stem).strip()
+    if not name:
+        name = path.stem
+    exe = str(info.get("CFBundleExecutable") or path.stem)
+    if open_exe is None:
+        open_exe = shutil.which("open")
+    available = bool(open_exe)
+    exe_name = open_exe or "open"
+    try:
+        key = str(path.resolve())
+    except OSError:
+        key = str(path)
+    app_id = "mac_" + hashlib.sha1(key.encode("utf-8")).hexdigest()[:12]
+    return {
+        "id": app_id,
+        "desktop_id": app_id,
+        "name": name[:80],
+        "icon": map_icon(bundle, "", name, exe),
+        "icon_raw": "",
+        "argv": [exe_name, str(path)],
+        "comment": bundle or "macOS application",
+        "categories": [],
+        "available": available,
+        "hidden": False,
+        "terminal": False,
+    }
+
+
+def _scan_macos_apps():
+    apps = []
+    for directory in get_macos_application_dirs():
+        try:
+            bundles = sorted(directory.iterdir(), key=lambda p: p.name.lower())
+        except OSError:
+            continue
+        for bundle in bundles:
+            if bundle.suffix.lower() != ".app":
+                continue
+            app = parse_macos_app(bundle)
+            if app:
+                apps.append(app)
+    apps.sort(key=lambda a: (a["name"].lower(), a["desktop_id"]))
+    return apps[:250]
+
+
 _CACHE = None
 
 
 def _scan_applications():
     """Scan every application directory and cache the complete result set."""
+    if compat.is_windows():
+        return _scan_windows_apps()
+    if compat.is_macos():
+        return _scan_macos_apps()
     seen_desktop_ids = set()
     seen_ids = set()
     discovered = []
@@ -320,9 +488,23 @@ def get_discovered_app(app_id: str):
     return None
 
 
-def get_command_templates():
-    """Return command templates supported on the host system, verified by executable check."""
-    candidates = [
+_MAC_LOCK_SCRIPT = 'tell application "System Events" to keystroke "q" using {command down, control down}'
+_MAC_HELLO_SCRIPT = 'display notification "Hello from your phone!" with title "PhoneDeck"'
+_WIN_HELLO_SCRIPT = (
+    "Add-Type -AssemblyName System.Windows.Forms; Add-Type -AssemblyName System.Drawing; "
+    "$n = New-Object System.Windows.Forms.NotifyIcon; "
+    "$n.Icon = [System.Drawing.SystemIcons]::Information; $n.Visible = $true; "
+    "$n.ShowBalloonTip(3000, 'PhoneDeck', 'Hello from your phone!', "
+    "[System.Windows.Forms.ToolTipIcon]::Info); Start-Sleep -Seconds 3; $n.Dispose()"
+)
+_WIN_SUSPEND_SCRIPT = (
+    "Add-Type -AssemblyName System.Windows.Forms; "
+    "[System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)"
+)
+
+
+def _linux_command_templates():
+    return [
         {
             "id": "lock",
             "name": "Lock screen",
@@ -377,7 +559,7 @@ def get_command_templates():
             "name": "Open terminal (XTerm)",
             "icon": "⌨️",
             "argv": ["xterm"],
-            "description": "Launch XTerm terminal",
+            "description": "Launch XTerm",
         },
         {
             "id": "terminal_default",
@@ -422,6 +604,126 @@ def get_command_templates():
             "description": "Toggle microphone mute via wpctl",
         },
     ]
+
+
+def _macos_command_templates():
+    return [
+        {
+            "id": "lock",
+            "name": "Lock screen",
+            "icon": "🔒",
+            "argv": ["osascript", "-e", _MAC_LOCK_SCRIPT],
+            "description": "Lock the screen with System Events (macOS may ask for Accessibility/Automation permission)",
+        },
+        {
+            "id": "browser",
+            "name": "Open web browser",
+            "icon": "🌐",
+            "argv": ["open", "https://www.google.com"],
+            "description": "Open the default browser",
+        },
+        {
+            "id": "terminal",
+            "name": "Open terminal",
+            "icon": "⌨️",
+            "argv": ["open", "-a", "Terminal"],
+            "description": "Open Terminal",
+        },
+        {
+            "id": "files",
+            "name": "Open Finder",
+            "icon": "📁",
+            "argv": ["open", str(Path.home())],
+            "description": "Open your home folder in Finder",
+        },
+        {
+            "id": "notification",
+            "name": "Send notification",
+            "icon": "🔔",
+            "argv": ["osascript", "-e", _MAC_HELLO_SCRIPT],
+            "description": "Send a desktop notification via osascript",
+        },
+        {
+            "id": "screenshot",
+            "name": "Take screenshot",
+            "icon": "📸",
+            "argv": ["screencapture", "-i", "/tmp/phonedeck-screenshot.png"],
+            "description": "Capture part of the screen to /tmp/phonedeck-screenshot.png",
+        },
+        {
+            "id": "suspend",
+            "name": "Sleep laptop",
+            "icon": "💤",
+            "argv": ["pmset", "sleepnow"],
+            "description": "Put the Mac to sleep via pmset",
+        },
+    ]
+
+
+def _windows_command_templates():
+    powershell = _windows_powershell() or "powershell.exe"
+    return [
+        {
+            "id": "lock",
+            "name": "Lock screen",
+            "icon": "🔒",
+            "argv": ["rundll32.exe", "user32.dll,LockWorkStation"],
+            "description": "Lock the current Windows session",
+        },
+        {
+            "id": "browser",
+            "name": "Open web browser",
+            "icon": "🌐",
+            "argv": [powershell, "-NoProfile", "-NonInteractive", "-Command",
+                     "Start-Process 'https://www.google.com'"],
+            "description": "Open the default browser",
+        },
+        {
+            "id": "terminal",
+            "name": "Open terminal",
+            "icon": "⌨️",
+            "argv": [powershell],
+            "description": "Open Windows PowerShell",
+        },
+        {
+            "id": "files",
+            "name": "Open File Explorer",
+            "icon": "📁",
+            "argv": ["explorer.exe"],
+            "description": "Open File Explorer",
+        },
+        {
+            "id": "notification",
+            "name": "Send notification",
+            "icon": "🔔",
+            "argv": [powershell, "-NoProfile", "-NonInteractive", "-Command", _WIN_HELLO_SCRIPT],
+            "description": "Show a Windows notification balloon",
+        },
+        {
+            "id": "screenshot",
+            "name": "Take screenshot",
+            "icon": "📸",
+            "argv": ["explorer.exe", "ms-screenclip:"],
+            "description": "Open the Windows screen snipping overlay",
+        },
+        {
+            "id": "suspend",
+            "name": "Suspend laptop",
+            "icon": "💤",
+            "argv": [powershell, "-NoProfile", "-NonInteractive", "-Command", _WIN_SUSPEND_SCRIPT],
+            "description": "Put Windows to sleep",
+        },
+    ]
+
+
+def get_command_templates():
+    """Return command templates supported on the host system, verified by executable check."""
+    if compat.is_windows():
+        candidates = _windows_command_templates()
+    elif compat.is_macos():
+        candidates = _macos_command_templates()
+    else:
+        candidates = _linux_command_templates()
 
     supported = []
     for c in candidates:

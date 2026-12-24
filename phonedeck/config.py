@@ -1,6 +1,7 @@
 """Config storage and validation.
 
-Everything lives in ~/.config/phonedeck/ as JSON.
+Everything lives in the per-user config directory as JSON
+(Linux ~/.config/phonedeck, Windows %APPDATA%/PhoneDeck, macOS ~/Library/Application Support/PhoneDeck).
   config.json   your pages, buttons, app allowlist and command allowlist
   devices.json  hashed tokens of paired phones
 
@@ -15,18 +16,17 @@ import json
 import logging
 import os
 import re
-import shlex
 import tempfile
 import threading
 import time
 from pathlib import Path
 
-from . import icons, migrations, mixpresets
+from . import compat, icons, migrations, mixpresets
 from .registry import MEDIA_VALUES, REGISTRY, VOLUME_VALUES  # noqa: F401  (re-exported for older imports)
 
 log = logging.getLogger("phonedeck.config")
 
-CONFIG_DIR = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "phonedeck"
+CONFIG_DIR = compat.config_dir()
 CONFIG_FILE = CONFIG_DIR / "config.json"
 DEVICES_FILE = CONFIG_DIR / "devices.json"
 BACKUPS_KEPT = 5
@@ -83,6 +83,76 @@ def _btn(bid, label, icon, color, atype, value):
             "action": {"type": atype, "value": value}}
 
 
+_MAC_LOCK_SCRIPT = 'tell application "System Events" to keystroke "q" using {command down, control down}'
+_MAC_HELLO_SCRIPT = 'display notification "Hello from your phone" with title "PhoneDeck"'
+_WIN_HELLO_SCRIPT = ("Add-Type -AssemblyName System.Windows.Forms; "
+                     "[System.Windows.Forms.MessageBox]::Show('Hello from your phone','PhoneDeck') | Out-Null")
+
+
+def _default_apps():
+    if compat.is_windows():
+        # ShellExecute (system.launch) resolves App Paths and registered URI
+        # handlers for these single-target entries, so no PATH setup is needed.
+        return [
+            {"id": "firefox", "name": "Firefox", "icon": "🦊", "icon_ref": "firefox", "argv": ["firefox"]},
+            {"id": "vscode", "name": "VS Code", "icon": "💻", "icon_ref": "vscode", "argv": ["code"]},
+            {"id": "terminal", "name": "Terminal", "icon": "⌨️", "icon_ref": "utilities-terminal",
+             "argv": ["powershell.exe"]},
+            {"id": "files", "name": "Files", "icon": "📁", "icon_ref": "system-file-manager",
+             "argv": ["explorer.exe"]},
+            {"id": "steam", "name": "Steam", "icon": "🎮", "icon_ref": "steam", "argv": ["steam://open/main"]},
+            {"id": "discord", "name": "Discord", "icon": "💬", "icon_ref": "discord", "argv": ["discord://"]},
+            {"id": "spotify", "name": "Spotify", "icon": "🎧", "icon_ref": "spotify", "argv": ["spotify:"]},
+        ]
+    if compat.is_macos():
+        return [
+            {"id": "firefox", "name": "Firefox", "icon": "🦊", "icon_ref": "firefox",
+             "argv": ["open", "-a", "Firefox"]},
+            {"id": "vscode", "name": "VS Code", "icon": "💻", "icon_ref": "vscode",
+             "argv": ["open", "-a", "Visual Studio Code"]},
+            {"id": "terminal", "name": "Terminal", "icon": "⌨️", "icon_ref": "utilities-terminal",
+             "argv": ["open", "-a", "Terminal"]},
+            {"id": "files", "name": "Files", "icon": "📁", "icon_ref": "system-file-manager",
+             "argv": ["open", str(Path.home())]},
+            {"id": "steam", "name": "Steam", "icon": "🎮", "icon_ref": "steam",
+             "argv": ["open", "-a", "Steam"]},
+            {"id": "discord", "name": "Discord", "icon": "💬", "icon_ref": "discord",
+             "argv": ["open", "-a", "Discord"]},
+            {"id": "spotify", "name": "Spotify", "icon": "🎧", "icon_ref": "spotify",
+             "argv": ["open", "-a", "Spotify"]},
+        ]
+    return [
+        {"id": "firefox", "name": "Firefox", "icon": "🦊", "icon_ref": "firefox", "argv": ["firefox"]},
+        {"id": "vscode", "name": "VS Code", "icon": "💻", "icon_ref": "vscode", "argv": ["code"]},
+        {"id": "terminal", "name": "Terminal", "icon": "⌨️", "icon_ref": "utilities-terminal",
+         "argv": ["konsole"]},
+        {"id": "files", "name": "Files", "icon": "📁", "icon_ref": "system-file-manager",
+         "argv": ["dolphin"]},
+        {"id": "steam", "name": "Steam", "icon": "🎮", "icon_ref": "steam", "argv": ["steam"]},
+        {"id": "discord", "name": "Discord", "icon": "💬", "icon_ref": "discord", "argv": ["discord"]},
+        {"id": "spotify", "name": "Spotify", "icon": "🎧", "icon_ref": "spotify", "argv": ["spotify"]},
+    ]
+
+
+def _default_commands():
+    if compat.is_windows():
+        return [
+            {"id": "lock", "name": "Lock screen", "argv": ["rundll32.exe", "user32.dll,LockWorkStation"]},
+            {"id": "hello", "name": "Test notification",
+             "argv": ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", _WIN_HELLO_SCRIPT]},
+        ]
+    if compat.is_macos():
+        return [
+            {"id": "lock", "name": "Lock screen", "argv": ["osascript", "-e", _MAC_LOCK_SCRIPT]},
+            {"id": "hello", "name": "Test notification", "argv": ["osascript", "-e", _MAC_HELLO_SCRIPT]},
+        ]
+    return [
+        {"id": "lock", "name": "Lock screen", "argv": ["loginctl", "lock-session"]},
+        {"id": "hello", "name": "Test notification",
+         "argv": ["notify-send", "PhoneDeck", "Hello from your phone"]},
+    ]
+
+
 DEFAULT_CONFIG = {
     "version": migrations.CURRENT_VERSION,
     "layout_rev": 1,
@@ -90,20 +160,8 @@ DEFAULT_CONFIG = {
     "media": {"preferred_player": "spotify"},
     # Allowlists: the phone can only trigger things listed here, by id.
     # Edit these on the PC. The phone can never add to them.
-    "apps": [
-        {"id": "firefox", "name": "Firefox", "icon": "🦊", "icon_ref": "firefox", "argv": ["firefox"]},
-        {"id": "vscode", "name": "VS Code", "icon": "💻", "icon_ref": "vscode", "argv": ["code"]},
-        {"id": "terminal", "name": "Terminal", "icon": "⌨️", "icon_ref": "utilities-terminal", "argv": ["konsole"]},
-        {"id": "files", "name": "Files", "icon": "📁", "icon_ref": "system-file-manager", "argv": ["dolphin"]},
-        {"id": "steam", "name": "Steam", "icon": "🎮", "icon_ref": "steam", "argv": ["steam"]},
-        {"id": "discord", "name": "Discord", "icon": "💬", "icon_ref": "discord", "argv": ["discord"]},
-        {"id": "spotify", "name": "Spotify", "icon": "🎧", "icon_ref": "spotify", "argv": ["spotify"]},
-    ],
-    "commands": [
-        {"id": "lock", "name": "Lock screen", "argv": ["loginctl", "lock-session"]},
-        {"id": "hello", "name": "Test notification",
-         "argv": ["notify-send", "PhoneDeck", "Hello from your phone"]},
-    ],
+    "apps": _default_apps(),
+    "commands": _default_commands(),
     "pages": [{"id": "main", "name": "Main"}],
     "mix_presets": [],
     "buttons": [
@@ -133,18 +191,19 @@ def atomic_write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, tmp_name = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
     try:
-        os.fchmod(fd, 0o600)
+        compat.restrict_file(fd)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f, indent=2, ensure_ascii=False)
             f.write("\n")
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp_name, path)
-        dir_fd = os.open(path.parent, os.O_RDONLY)
-        try:
-            os.fsync(dir_fd)
-        finally:
-            os.close(dir_fd)
+        if not compat.is_windows():
+            dir_fd = os.open(path.parent, os.O_RDONLY)
+            try:
+                os.fsync(dir_fd)
+            finally:
+                os.close(dir_fd)
     finally:
         if os.path.exists(tmp_name):
             os.unlink(tmp_name)
@@ -157,7 +216,7 @@ def _backup(path):
     stamp = time.strftime("%Y%m%d-%H%M%S-%f")
     dest = path.with_name(f"{path.name}.bak-{stamp}")
     dest.write_bytes(path.read_bytes())
-    dest.chmod(0o600)
+    compat.restrict_path(dest)
     for old in sorted(path.parent.glob(path.name + ".bak-*"))[:-BACKUPS_KEPT]:
         old.unlink(missing_ok=True)
 
@@ -192,7 +251,7 @@ def _upgrade(path, cfg, write):
     if write:
         backup = path.with_name(f"{path.name}.v{version}-backup-{time.strftime('%Y%m%d-%H%M%S-%f')}")
         backup.write_bytes(path.read_bytes())
-        backup.chmod(0o600)
+        compat.restrict_path(backup)
         atomic_write_json(path, cfg)
         log.info("Upgraded %s from version %s to %s (backup: %s): %s",
                  path, version, migrations.CURRENT_VERSION, backup.name, "; ".join(notes))
@@ -357,7 +416,7 @@ def _public_view(cfg):
 def _parse_argv(argv):
     if isinstance(argv, str):
         try:
-            argv = shlex.split(argv)
+            argv = compat.split_command_line(argv)
         except ValueError as e:
             raise ValueError(f"Invalid command string: {e}")
     if not isinstance(argv, list) or not argv:

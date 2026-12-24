@@ -1,7 +1,7 @@
 [project]
 name = "phonedeck"
 version = "2.8.0"
-description = "Android phone control panel for a Linux desktop"
+description = "Android phone control panel for a Linux, Windows or macOS desktop"
 license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = [

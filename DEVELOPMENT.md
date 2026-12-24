@@ -14,10 +14,10 @@ Frontend:
 - CSS
 - JavaScript
 
-System integrations:
-- PipeWire / WirePlumber
-- playerctl / MPRIS
-- systemd user services
+System integrations (platform-specific, all optional with explicit unavailable states):
+- Linux: PipeWire / WirePlumber, playerctl / MPRIS, systemd user services, XDG apps/icons, wl-clipboard/xclip
+- Windows: Core Audio, system media keys, PowerShell clipboard, winsound/MCI, Win32 APIs
+- macOS: osascript, pbcopy/pbpaste, afplay, lsappinfo, pmset, `.app` bundles
 
 ## 2. Development Environment
 
@@ -25,8 +25,13 @@ Requirements:
 - Python 3.10+
 - Python venv
 - Git
-- playerctl
-- WirePlumber
+- Linux: `playerctl` and `WirePlumber` for the full integration set (fan control additionally needs supported HP hardware and `install.sh`)
+- Windows/macOS: no extra runtime packages beyond `requirements.txt`; OS-provided tools (PowerShell, `osascript`, `pbcopy`/`pbpaste`, `afplay`, `lsappinfo`, `pmset`) are used when present
+
+The backend has platform checks in `phonedeck/compat.py` and native branches in the desktop integration modules.
+`tests/test_compat.py` exercises Windows/macOS paths with mocks on any host. Cross-platform changes must keep Linux
+behavior unchanged and avoid new Python dependencies. There are no Windows/macOS installer scripts yet; run
+`python -m phonedeck` manually (see `README.md`).
 
 ## 3. Project Structure
 
@@ -37,7 +42,7 @@ Requirements:
 - docs/            README screenshots, captured from the fake-data browser smoke
 - scripts/         Utility scripts
 - systemd/         User service
-- tests/           Automated tests
+- tests/           Automated tests (including mocked Windows/macOS coverage in test_compat.py)
 
 ## 4. Run Tests
 
@@ -48,8 +53,9 @@ From the project root:
     python tests/browser/smoke_ui.py
 
 CI (`.github/workflows/ci.yml`) runs ruff, the full unit suite on Python 3.10–3.14, the installer self-test and the
-browser smoke test on every push. The browser job uploads its screenshots as an artifact. See `TESTING.md` for the
-manual checklist and test coverage.
+browser smoke test on every push. The browser job uploads its screenshots as an artifact. Compatibility tests mock
+Windows/macOS platform branches on Linux; they are not a substitute for an on-device smoke run. See `TESTING.md`
+for the manual checklist and test coverage.
 
 The Android scaffolding has its own guardrail tests (`tests/test_android_shell.py`). To build the actual APK you
 need JDK 17 and Android SDK 35; the committed Gradle wrapper pins Gradle 8.9 (`cd android && ./gradlew assembleDebug lintDebug`).

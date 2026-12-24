@@ -372,7 +372,7 @@ function mixerSection() {
     content = h("div", { class: "card empty" }, h("strong", {}, "Mixer unavailable"),
       mixer && mixer.reason
         ? `The laptop cannot control app audio: ${mixer.reason}.`
-        : "PipeWire tools (pw-dump, wpctl) were not found on the laptop.");
+        : "The app volume mixer is unavailable on this laptop.");
   } else if (!mixer.streams.length) {
     content = h("div", { class: "card empty" }, h("strong", {}, "Nothing is playing"),
       "Start audio in an app and its volume appears here.");
@@ -464,7 +464,7 @@ function soundSection() {
       "Check the connection and try again.");
   } else if (!sounds || !sounds.length) {
     content = h("div", { class: "card empty" }, h("strong", {}, "No sound clips found"),
-      "Put .ogg, .wav, .mp3 or .flac files in ~/.local/share/sounds on the laptop.");
+      "Put .ogg, .wav, .mp3 or .flac files in the laptop's sound folder (Linux: ~/.local/share/sounds), then tap Refresh.");
   } else {
     content = h("div", { class: "list" }, sounds.map((s) => {
       const play = h("button", { class: "btn small", "data-need": "conn", "aria-label": `Play ${s.name}`,

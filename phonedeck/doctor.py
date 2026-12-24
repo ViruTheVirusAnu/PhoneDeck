@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 
 from . import __version__
+from . import compat
 from . import config as cfgmod
 from .migrations import CURRENT_VERSION
 
@@ -16,9 +17,10 @@ OK, WARN, FAIL = "OK  ", "WARN", "FAIL"
 
 def _run(argv):
     try:
-        done = subprocess.run(argv, capture_output=True, text=True, timeout=4)
+        done = subprocess.run(argv, capture_output=True, text=True, timeout=4,
+                              encoding="utf-8", errors="replace", **compat.no_window_kwargs())
         return done.returncode, done.stdout.strip()
-    except (OSError, subprocess.TimeoutExpired):
+    except (OSError, subprocess.TimeoutExpired, ValueError):
         return 1, ""
 
 
@@ -35,6 +37,14 @@ def check_python():
 
 
 def check_tools():
+    if compat.is_windows():
+        return _check_tools_windows()
+    if compat.is_macos():
+        return _check_tools_macos()
+    return _check_tools_linux()
+
+
+def _check_tools_linux():
     results = []
     if shutil.which("wpctl"):
         rc, out = _run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
@@ -66,6 +76,52 @@ def check_tools():
     return results
 
 
+def _check_tools_windows():
+    results = []
+    try:
+        from . import winaudio
+        volume = winaudio.get_volume()
+        if isinstance(volume, dict):
+            results.append((OK, f"Windows Core Audio works (volume {volume.get('level')}%)"))
+        else:
+            results.append((WARN, "Windows Core Audio did not report an output volume"))
+    except Exception as e:
+        results.append((WARN, f"Windows audio control is unavailable: {e}"))
+    results.append((OK, "Windows media keys are available (play, pause, next, previous)"))
+    if shutil.which("powershell.exe") or shutil.which("powershell") or shutil.which("pwsh"):
+        results.append((OK, "PowerShell found: the clipboard bridge is available"))
+    else:
+        results.append((FAIL, "PowerShell not found: clipboard buttons need Windows PowerShell or PowerShell 7"))
+    results.append((OK, "Windows sound playback is available (winsound and MCI)"))
+    results.append((WARN, "fan control is only available on Linux laptops with an HP hwmon controller"))
+    results.append((WARN, "the per-app volume mixer and Party mode audio reactivity require PipeWire on Linux"))
+    return results
+
+
+def _check_tools_macos():
+    results = []
+    if shutil.which("osascript"):
+        rc, out = _run(["osascript", "-e", "get volume settings"])
+        if rc == 0 and out:
+            results.append((OK, f"osascript works ({out})"))
+        else:
+            results.append((WARN, "osascript is installed but could not read the output volume"))
+        results.append((OK, "AppleScript media control is available for Spotify and Music"))
+    else:
+        results.append((FAIL, "osascript not found: volume and media buttons will not work"))
+    if shutil.which("pbcopy") and shutil.which("pbpaste"):
+        results.append((OK, "pbcopy/pbpaste found: the clipboard bridge is available"))
+    else:
+        results.append((FAIL, "pbcopy/pbpaste not found: clipboard buttons will not work"))
+    if shutil.which("afplay"):
+        results.append((OK, "afplay found: the soundboard is available"))
+    else:
+        results.append((WARN, "afplay not found: the soundboard will be unavailable"))
+    results.append((WARN, "fan control is only available on Linux laptops with an HP hwmon controller"))
+    results.append((WARN, "the per-app volume mixer and Party mode audio reactivity require PipeWire on Linux"))
+    return results
+
+
 def check_config():
     path = cfgmod.CONFIG_FILE
     if not path.exists():
@@ -84,7 +140,7 @@ def check_service(port):
     try:
         health = _get_json(base + "/api/health")
     except (urllib.error.URLError, OSError, ValueError):
-        return [(FAIL, f"PhoneDeck is not answering on port {port}. Try:  systemctl --user status phonedeck")]
+        return [(FAIL, f"PhoneDeck is not answering on port {port}. Try:  {compat.restart_hint()}")]
     results = [(OK, f"service is running (protocol {health.get('protocol')})")]
     try:
         devices = _get_json(base + "/api/local/devices", {"X-PhoneDeck-CLI": "1"})["devices"]
@@ -101,6 +157,12 @@ def check_active_window():
     KWin's D-Bus ``queryWindowInfo`` is deliberately never used: despite the name
     it starts an interactive window selection and takes over the pointer.
     """
+    if compat.is_windows():
+        return OK, "Windows: context pages use the foreground-window API"
+    if compat.is_macos():
+        if shutil.which("lsappinfo"):
+            return OK, "macOS: context pages use the frontmost application via lsappinfo"
+        return WARN, "macOS: lsappinfo not found, context pages will not auto-switch"
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower()
     session = os.environ.get("XDG_SESSION_TYPE", "").lower()
     if "kde" in desktop or "plasma" in desktop:
@@ -119,6 +181,12 @@ def check_active_window():
 
 
 def check_firewall(port):
+    if compat.is_windows():
+        return WARN, (f"Windows Firewall was not inspected. If the phone cannot connect, "
+                      f"allow port {port} on your private network")
+    if compat.is_macos():
+        return WARN, (f"The macOS Application Firewall was not inspected. If the phone cannot connect, "
+                      f"allow port {port} on your local network")
     for name in ("ufw", "firewalld"):
         if shutil.which("systemctl") and _run(["systemctl", "is-active", name])[1] == "active":
             return WARN, f"{name} is active. If the phone cannot connect, allow port {port} from your home network"

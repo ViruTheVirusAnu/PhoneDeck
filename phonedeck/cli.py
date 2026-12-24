@@ -6,6 +6,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from . import compat
 from . import config as cfgmod
 from . import qr
 from .__main__ import lan_ip
@@ -34,7 +35,7 @@ def _call(method, path, body=None):
             raise SystemExit(json.load(e).get("detail", "PhoneDeck rejected that request"))
         raise SystemExit(f"PhoneDeck refused the request (HTTP {e.code})")
     except (urllib.error.URLError, OSError):
-        raise SystemExit("Could not reach PhoneDeck. Is it running?  systemctl --user status phonedeck")
+        raise SystemExit(compat.service_error())
 
 
 def _resolve_device(args):

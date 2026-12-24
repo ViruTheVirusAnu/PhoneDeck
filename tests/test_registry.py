@@ -145,6 +145,15 @@ class RegistryTests(unittest.IsolatedAsyncioTestCase):
                 action["options"] = options
             self.assertEqual(REGISTRY.validate(action, CFG), {"type": "widget", "value": "clock"})
 
+    def test_system_gauge_style_options_accept_all_gauge_styles(self):
+        for value in ("cpu_gauge", "ram_monitor", "gpu_monitor", "temperature_monitor", "disk_monitor"):
+            for style in ("ring", "linear", "minimal"):
+                action = {"type": "widget", "value": value, "options": {"style": style}}
+                self.assertEqual(REGISTRY.validate(action, CFG),
+                                 {"type": "widget", "value": value, "options": {"style": style}})
+        with self.assertRaises(ValueError):
+            REGISTRY.validate({"type": "widget", "value": "cpu_gauge", "options": {"style": "sparkles"}}, CFG)
+
     def test_widget_options_reject_junk_out_of_range_and_unsafe_values(self):
         for action_value, options in (
             ("style", "sparkles"), ("metric", "bogus"), ("state", "green"),

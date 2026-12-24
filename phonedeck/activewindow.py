@@ -1,7 +1,8 @@
 """Best-effort active-window detection for context-aware pages.
 
-There is no single portable API across Wayland compositors, so this module tries
-the small set of read-only tools that are commonly available.  It never uses a
+There is no single portable API across desktop platforms, so this module uses
+small read-only adapters: Linux Wayland/X11 tools, the Win32 foreground-window
+API on Windows and LaunchServices (``lsappinfo``) on macOS.  It never uses a
 shell, never changes window state, and returns ``None`` when it cannot tell.
 
 WARNING: never call ``org.kde.KWin.queryWindowInfo`` over D-Bus. Despite its
@@ -17,12 +18,14 @@ broadcast to paired phones over the local WebSocket.
 """
 from __future__ import annotations
 
+import ctypes
 import json
 import logging
 import os
 import re
 import shutil
 
+from . import compat
 from .system import ActionError, run
 
 log = logging.getLogger("phonedeck.activewindow")
@@ -135,6 +138,91 @@ async def _sway():
     return parse_sway_tree(await _command(["swaymsg", "-t", "get_tree"]))
 
 
+def _parse_lsappinfo_name(text):
+    """Extract the application name from `lsappinfo info -only name` output."""
+    if not isinstance(text, str):
+        return ""
+    for pattern in (r'"?(?:LSDisplayName|name)"?\s*=\s*"([^"]+)"',
+                    r'"?(?:LSDisplayName|name)"?\s*=\s*([^\s"]+)'):
+        m = re.search(pattern, text, re.IGNORECASE)
+        if m:
+            return m.group(1).strip()
+    return ""
+
+
+def _windows_window_result(class_name, title, exe_path):
+    """Build the active-window result from Win32 metadata."""
+    stem = ""
+    if exe_path:
+        leaf = str(exe_path).replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+        stem = leaf.rsplit(".", 1)[0] if "." in leaf else leaf
+    return _result(stem or class_name or title, class_name, title)
+
+
+def _windows_active_window():
+    """Read the foreground window through Win32 without shelling out."""
+    try:
+        from ctypes import wintypes
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        user32.GetForegroundWindow.argtypes = []
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+        user32.GetWindowTextLengthW.restype = ctypes.c_int
+        user32.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user32.GetWindowTextW.restype = ctypes.c_int
+        user32.GetClassNameW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+        user32.GetClassNameW.restype = ctypes.c_int
+        user32.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return None
+        length = max(1, user32.GetWindowTextLengthW(hwnd) + 1)
+        title_buf = ctypes.create_unicode_buffer(length)
+        user32.GetWindowTextW(hwnd, title_buf, length)
+        class_buf = ctypes.create_unicode_buffer(256)
+        user32.GetClassNameW(hwnd, class_buf, 256)
+
+        exe_path = ""
+        pid = wintypes.DWORD(0)
+        user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value:
+            kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            kernel32.OpenProcess.restype = wintypes.HANDLE
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            kernel32.QueryFullProcessImageNameW.argtypes = [
+                wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD)]
+            kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+            handle = kernel32.OpenProcess(0x1000, False, pid.value)   # PROCESS_QUERY_LIMITED_INFORMATION
+            if handle:
+                try:
+                    image = ctypes.create_unicode_buffer(1024)
+                    size = wintypes.DWORD(len(image))
+                    if kernel32.QueryFullProcessImageNameW(handle, 0, image, ctypes.byref(size)):
+                        exe_path = image.value
+                finally:
+                    kernel32.CloseHandle(handle)
+        return _windows_window_result(class_buf.value, title_buf.value, exe_path)
+    except Exception as e:
+        log.debug("Windows active-window query failed: %s", e)
+        return None
+
+
+async def _macos():
+    """Read the frontmost macOS application via LaunchServices (no Automation prompt)."""
+    if not shutil.which("lsappinfo"):
+        return None
+    asn = await _command(["lsappinfo", "front"])
+    if not asn:
+        return None
+    info = await _command(["lsappinfo", "info", "-only", "name", asn])
+    name = _parse_lsappinfo_name(info)
+    return _result(name, "", "")
+
+
 async def _x11():
     if not os.environ.get("DISPLAY"):
         return None
@@ -156,10 +244,19 @@ async def _x11():
 async def get_active_window():
     """Return {'app','class','title'} for the focused window, or None.
 
-    KDE Wayland is tried first (``kdotool`` only, never KWin's interactive
-    D-Bus query), followed by Hyprland, Sway and X11.  A missing adapter is not
-    an error: manual deck pages remain fully usable.
+    Linux tries KDE Wayland (``kdotool`` only, never KWin's interactive D-Bus
+    query), then Hyprland, Sway and X11.  Windows uses the foreground-window
+    Win32 API and macOS uses LaunchServices (``lsappinfo``).  A missing adapter
+    is not an error: manual deck pages remain fully usable.
     """
+    if compat.is_windows():
+        return _windows_active_window()
+    if compat.is_macos():
+        try:
+            return await _macos()
+        except Exception as e:
+            log.debug("macOS active-window query failed: %s", e)
+            return None
     for adapter in (_kdotool, _hyprland, _sway, _x11):
         try:
             result = await adapter()

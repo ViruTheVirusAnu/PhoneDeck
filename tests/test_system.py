@@ -19,6 +19,12 @@ NET_DEV = """Inter-|   Receive                                                | 
  wlan0:    2000       3    0    0    0     0          0         0     1000       2    0    0    0     0       0          0
 """
 
+WIRELESS = """Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE
+ face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22
+ wlan0: 0000   49.  -61.  -256        0      0      0      0      0        0
+ wlan1: 0000   30.  -85.  -256        0      0      0      0      0        0
+"""
+
 DISKSTATS = """   8       0 sda 100 0 2000 0 100 0 1000 0 0 0 0
    8       1 sda1 100 0 2000 0 100 0 1000 0 0 0 0
  259       0 nvme0n1 200 0 4000 0 200 0 2000 0 0 0 0
@@ -37,6 +43,70 @@ class TelemetryParserTests(unittest.TestCase):
     def test_net_totals_ignores_malformed_lines(self):
         rx, tx = system._net_totals("nonsense\neth0: 1 2 3\n")
         self.assertEqual((rx, tx), (0, 0))
+
+    def test_wireless_table_parses_and_maps_signal(self):
+        rows = system._parse_wireless_table(WIRELESS)
+        self.assertEqual(rows["wlan0"]["link"], 49.0)
+        self.assertEqual(rows["wlan0"]["level"], -61.0)
+        # Linux reports -256 for "no noise reading"; it must not leak as a real value.
+        self.assertIsNone(rows["wlan0"]["noise"])
+        self.assertEqual(system._wifi_signal_percent(49.0, -61.0), 78)
+        self.assertEqual(system._wifi_signal_percent(35.0, None), 50)
+        self.assertIsNone(system._wifi_signal_percent(None, None))
+        self.assertEqual(system._parse_wireless_table("junk\nheader\nbadline\n"), {})
+
+    def test_wifi_info_reads_connected_interface(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            wlan = base / "wlan0"
+            (wlan / "wireless").mkdir(parents=True)
+            (wlan / "operstate").write_text("up\n", encoding="utf-8")
+            (wlan / "carrier").write_text("1\n", encoding="utf-8")
+            (wlan / "speed").write_text("433\n", encoding="utf-8")
+            ethernet = base / "eno1"
+            ethernet.mkdir()
+            (ethernet / "operstate").write_text("up\n", encoding="utf-8")
+            proc = base / "wireless"
+            proc.write_text(WIRELESS, encoding="utf-8")
+            info = system._wifi_info(base, proc_wireless=proc)
+            self.assertEqual(info, {
+                "interface": "wlan0", "connected": True, "quality": 78,
+                "signal_dbm": -61, "noise_dbm": None, "speed_mbps": 433,
+            })
+
+    def test_wifi_info_prefers_connected_and_reports_down_adapter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            for name, state in (("wlan0", "down"), ("wlan1", "up")):
+                iface = base / name
+                (iface / "phy80211").mkdir(parents=True)
+                (iface / "operstate").write_text(state + "\n", encoding="utf-8")
+                (iface / "carrier").write_text("0\n" if state == "down" else "1\n", encoding="utf-8")
+            proc = base / "wireless"
+            proc.write_text(WIRELESS, encoding="utf-8")
+            info = system._wifi_info(base, proc_wireless=proc)
+            self.assertEqual(info["interface"], "wlan1")
+            self.assertTrue(info["connected"])
+            self.assertEqual(info["quality"], 30)
+            down = base / "wlan1"
+            (down / "operstate").write_text("down\n", encoding="utf-8")
+            (down / "carrier").write_text("0\n", encoding="utf-8")
+            info = system._wifi_info(base, proc_wireless=proc)
+            self.assertEqual(info["interface"], "wlan0")
+            self.assertFalse(info["connected"])
+            self.assertIsNone(info["quality"])
+            # A down adapter must not leak stale signal, noise or link-speed readings.
+            self.assertIsNone(info["signal_dbm"])
+            self.assertIsNone(info["noise_dbm"])
+            self.assertNotIn("speed_mbps", info)
+
+    def test_wifi_info_none_without_adapter(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            proc = base / "wireless"
+            proc.write_text("", encoding="utf-8")
+            (base / "lo").mkdir()
+            self.assertIsNone(system._wifi_info(base, proc_wireless=proc))
 
     def test_rate_is_zero_on_first_sample_and_reset(self):
         self.assertEqual(system._rate(None, 100, 1), 0.0)
@@ -104,9 +174,10 @@ class TelemetryParserTests(unittest.TestCase):
     def test_stats_shape(self):
         stats = asyncio.run(system.get_system_stats())
         for key in ("cpu", "cpu_name", "cores", "load", "ram", "disk", "disk_io",
-                    "net", "temps", "fans", "fan_control", "cpu_temp", "gpu_temp", "gpu",
+                    "net", "wifi", "temps", "fans", "fan_control", "cpu_temp", "gpu_temp", "gpu",
                     "battery", "uptime"):
             self.assertIn(key, stats)
+        self.assertTrue(stats["wifi"] is None or isinstance(stats["wifi"], dict))
         self.assertIsInstance(stats["cpu"], int)
         self.assertIsInstance(stats["ram"]["pct"], int)
         self.assertIsInstance(stats["net"]["down"], float)

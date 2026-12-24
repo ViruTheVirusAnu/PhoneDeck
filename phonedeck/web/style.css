@@ -1121,6 +1121,25 @@ body.deck-focus .grid[data-fit="scroll"] .tile { height: auto; min-height: var(-
 .widget-options { padding-top: 12px; border-top: 1px solid var(--line); }
 .widget-options .field { margin-bottom: 12px; }
 .widget-options .field:last-child { margin-bottom: 0; }
+.widget-picker { margin-top: 8px; }
+.widget-picker .lab { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.widget-picker .chips { margin-bottom: 4px; padding-bottom: 4px; }
+.widget-picker .chips button { flex: none; min-height: 34px; padding: 5px 12px; font-size: 12px; }
+/* Timer controls stay touchable but compact enough for a single deck key. */
+.tile.is-widget.is-timer-widget { gap: clamp(1px, 1.2cqi, 4px);
+  padding-top: clamp(7px, 2.4vmin, 12px); padding-bottom: clamp(5px, 1.8vmin, 9px); }
+.timer-actions { display: flex; align-items: center; justify-content: center; gap: clamp(3px, 4cqi, 6px);
+  max-width: 100%; margin-top: 1px; }
+.timer-action { display: inline-flex; align-items: center; justify-content: center;
+  min-height: clamp(20px, 6cqi, 24px); padding: 0 clamp(5px, 7cqi, 9px); border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--wa) 32%, var(--line));
+  background: color-mix(in srgb, var(--surface-3) 62%, transparent);
+  color: var(--text); font-size: clamp(8px, 8.5cqi, 11px); font-weight: 700; line-height: 1; cursor: pointer; }
+.timer-action:active:not(:disabled) { filter: brightness(1.12); }
+.timer-action:disabled { opacity: .38; cursor: default; }
+.tile.is-widget.is-break { border-color: color-mix(in srgb, var(--ok) 42%, var(--line)); }
+.tile.is-widget.is-break .widget-value { color: var(--ok); }
+.tile-row .tile.is-widget .timer-actions { display: none; }
 .deck-mode-card .row { padding-bottom: 2px; flex-wrap: wrap; gap: 8px 12px; }
 .deck-mode-card .seg { flex: none; }
 .deck-mode-note { display: block; margin-top: 6px; font-size: 12.5px; line-height: 1.35; }

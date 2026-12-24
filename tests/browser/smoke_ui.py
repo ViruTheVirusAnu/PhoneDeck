@@ -796,7 +796,22 @@ esac
             # widget, saves typed options, and widgets render real time/custom/missing telemetry.
             page.click("#screen-deck .deck-editbar button:has-text('Widget')")
             page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            for gauge in ("cpu_gauge", "ram_monitor", "gpu_monitor", "temperature_monitor", "disk_monitor"):
+                page.select_option("#sheet select[aria-label='Which one']", gauge)
+                assert page.locator("#ed-widget-style").count() == 1, f"{gauge} must expose style controls"
+                assert page.locator("#ed-widget-style option").all_text_contents() == ["Ring", "Linear", "Minimal"]
+            assert page.locator("#sheet .widget-picker").is_visible()
+            grouped = page.locator("#sheet select[aria-label='Which one'] optgroup").evaluate_all(
+                "els => els.map((e) => e.label)")
+            assert grouped == ["System", "Time", "Media", "Network", "Custom"], grouped
+            page.click("#sheet .widget-picker button[data-category='network']")
+            network_options = page.locator("#sheet select[aria-label='Which one'] option").all_text_contents()
+            assert network_options == ["Network monitor", "Network speed", "Wi-Fi status",
+                                       "Connection quality", "Network traffic"], network_options
+            assert page.locator("#ed-label").input_value() == "Network monitor"
+            page.click("#sheet .widget-picker button[data-category='all']")
             page.select_option("#sheet select[aria-label='Which one']", "world_clock")
+            assert page.locator("#ed-label").input_value() == "World clock"
             assert page.locator("#ed-widget-style").count() == 1
             assert page.locator("#ed-widget-timezone").count() == 1
             assert page.locator("#ed-widget-compact").count() == 1
@@ -833,6 +848,17 @@ esac
 
             page.click("#screen-deck .deck-editbar button:has-text('Widget')")
             page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+            page.select_option("#sheet select[aria-label='Which one']", "ram_monitor")
+            page.select_option("#ed-widget-style", "linear")
+            page.click("#sheet .actions button.btn.primary")
+            page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+            ram_w = page.locator("#screen-deck .grid .tile.is-widget[data-widget='ram_monitor']")
+            assert ram_w.count() == 1 and ram_w.get_attribute("data-style") == "linear"
+            assert ram_w.locator(".widget-ring").count() == 0, "linear RAM gauge must not draw a ring"
+            assert ram_w.locator(".tile-meter.widget-meter").count() == 1, "linear RAM gauge needs its meter"
+
+            page.click("#screen-deck .deck-editbar button:has-text('Widget')")
+            page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
             page.select_option("#sheet select[aria-label='Which one']", "countdown_timer")
             assert page.locator("#ed-widget-duration").count() == 1
             page.fill("#ed-widget-duration", "2")
@@ -847,9 +873,21 @@ esac
             page.click("#sheet .actions button.btn.primary")
             page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
             wifi_w = page.locator("#screen-deck .grid .tile.is-widget[data-widget='wifi_status']")
-            assert wifi_w.count() == 1 and "is-unavailable" in (wifi_w.get_attribute("class") or "")
-            assert wifi_w.locator(".widget-value").inner_text() == "Unavailable"
-            assert "does not report Wi-Fi" in wifi_w.locator(".widget-sub").inner_text()
+            assert wifi_w.count() == 1
+            stats = call("GET", "/api/system/stats", None, {"Authorization": f"Bearer {token}"})["stats"]
+            wifi = stats.get("wifi")
+            if wifi and wifi.get("connected"):
+                assert "is-unavailable" not in (wifi_w.get_attribute("class") or ""), wifi
+                assert re.fullmatch(r"(\d+%|Connected)", wifi_w.locator(".widget-value").inner_text()), wifi
+                assert wifi["interface"] in wifi_w.locator(".widget-sub").inner_text(), wifi
+            elif wifi:
+                assert "is-unavailable" in (wifi_w.get_attribute("class") or "")
+                assert wifi_w.locator(".widget-value").inner_text() == "Disconnected"
+                assert wifi["interface"] in wifi_w.locator(".widget-sub").inner_text()
+            else:
+                assert "is-unavailable" in (wifi_w.get_attribute("class") or "")
+                assert wifi_w.locator(".widget-value").inner_text() == "Unavailable"
+                assert "does not report Wi-Fi" in wifi_w.locator(".widget-sub").inner_text()
 
             page.click("#screen-deck .deck-editbar button:has-text('Widget')")
             page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
@@ -862,6 +900,64 @@ esac
             page.wait_for_function(
                 "() => [...document.querySelectorAll(\"#screen-deck .tile.is-widget[data-widget='audio_spectrum'] .widget-spectrum i\")]"
                 ".some((el) => Number(el.style.getPropertyValue('--band')) > 0.01)", timeout=15000)
+
+            # Remaining widget catalog: add every type not covered above through the real
+            # editor, with representative typed options for system/custom widgets.
+            def add_widget(widget_key, configure=None):
+                page.click("#screen-deck .deck-editbar button:has-text('Widget')")
+                page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
+                page.select_option("#sheet select[aria-label='Which one']", widget_key)
+                if configure:
+                    configure()
+                page.click("#sheet .actions button.btn.primary")
+                page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
+                loc = page.locator(f"#screen-deck .grid .tile.is-widget[data-widget='{widget_key}']")
+                assert loc.count() == 1, f"{widget_key} did not save"
+                return loc
+
+            add_widget("date")
+            add_widget("digital_clock")
+            add_widget("analog_clock")
+            add_widget("date_calendar")
+            add_widget("stopwatch")
+            add_widget("pomodoro_timer", lambda: page.fill("#ed-widget-duration", "1"))
+            add_widget("cpu_gauge")
+            add_widget("cpu_activity")
+            add_widget("gpu_monitor")
+            add_widget("temperature_monitor", lambda: page.select_option("#ed-widget-style", "minimal"))
+            add_widget("network_monitor")
+            add_widget("disk_monitor")
+            add_widget("system_overview")
+            add_widget("volume")
+            add_widget("album_art")
+            add_widget("volume_gauge")
+            add_widget("media_status")
+            add_widget("audio_output")
+            add_widget("network_speed")
+            add_widget("connection_quality")
+            add_widget("network_traffic")
+            add_widget("text_display", lambda: page.fill("#ed-widget-text", "Hello deck"))
+
+            def configure_image():
+                page.fill("#ed-widget-text", "Cover art")
+                page.fill("#ed-widget-image", art_path)
+
+            def configure_counter():
+                page.fill("#ed-widget-counter", "7")
+                page.fill("#ed-widget-target", "10")
+
+            def configure_status():
+                page.select_option("#ed-widget-state", "warn")
+                page.fill("#ed-widget-text", "Check doors")
+
+            def configure_shortcut():
+                page.fill("#ed-widget-text", "Open panel")
+                page.fill("#ed-widget-detail", "Long press")
+
+            add_widget("image_display", configure_image)
+            add_widget("counter", configure_counter)
+            add_widget("status_indicator", configure_status)
+            add_widget("shortcut_info", configure_shortcut)
 
             page.locator("#screen-deck .page-rail button", has_text="Main").click()
             page.wait_for_timeout(200)
@@ -980,17 +1076,200 @@ esac
             timer_tile = page.locator("#screen-deck .grid .tile.is-widget[data-widget='countdown_timer']")
             assert timer_tile.get_attribute("role") == "button"
             assert timer_tile.locator(".widget-value").inner_text() == "00:02"
-            timer_tile.click()
+            assert timer_tile.locator(".timer-action[aria-label='Reset countdown timer']").is_disabled()
+            page.evaluate("window.__vibes = []")
+            timer_tile.locator(".widget-value").click()
+            assert 45 in page.evaluate("window.__vibes"), "timer tap must give real haptic feedback"
             page.wait_for_selector("#screen-deck .tile.is-widget[data-widget='countdown_timer'].is-running", timeout=3000)
             page.wait_for_function(
                 "() => document.querySelector(\"#screen-deck .tile.is-widget[data-widget='countdown_timer'] .widget-value\")"
                 "?.textContent !== '00:02'", timeout=4000)
             paused_value = timer_tile.locator(".widget-value").inner_text()
             assert paused_value != "00:02", f"countdown timer did not tick: {paused_value}"
-            timer_tile.click()
+            timer_tile.locator(".widget-value").click()
             page.wait_for_function(
                 "() => !document.querySelector(\"#screen-deck .tile.is-widget[data-widget='countdown_timer']\")"
                 ".classList.contains('is-running')", timeout=3000)
+            timer_tile.locator(".timer-action[aria-label='Reset countdown timer']").click()
+            assert timer_tile.locator(".widget-value").inner_text() == "00:02"
+            assert timer_tile.locator(".widget-sub").inner_text() == "Paused · tap to start"
+            assert timer_tile.locator(".timer-action[aria-label='Reset countdown timer']").is_disabled()
+
+            # Stopwatch: start, lap, pause and reset with real tap feedback and no outer toggle leak.
+            stop_tile = page.locator("#screen-deck .grid .tile.is-widget[data-widget='stopwatch']")
+            stop_lap = stop_tile.locator(".timer-action[aria-label='Record stopwatch lap']")
+            stop_reset = stop_tile.locator(".timer-action[aria-label='Reset stopwatch']")
+            assert stop_tile.locator(".widget-value").inner_text() == "00:00"
+            assert stop_lap.is_disabled() and stop_reset.is_disabled()
+            page.wait_for_timeout(150)     # let the previous tap's haptic debounce clear
+            page.evaluate("window.__vibes = []")
+            stop_tile.locator(".widget-value").click()
+            assert 45 in page.evaluate("window.__vibes"), "stopwatch tap must buzz"
+            page.wait_for_selector("#screen-deck .tile.is-widget[data-widget='stopwatch'].is-running", timeout=3000)
+            page.wait_for_timeout(1150)
+            stop_lap.click()
+            assert 45 in page.evaluate("window.__vibes"), "lap button must buzz"
+            assert re.match(r"Lap 1 · \d{2}:\d{2}", stop_tile.locator(".widget-sub").inner_text())
+            stop_tile.locator(".widget-value").click()
+            page.wait_for_function(
+                "() => !document.querySelector(\"#screen-deck .tile.is-widget[data-widget='stopwatch']\")"
+                ".classList.contains('is-running')", timeout=3000)
+            stop_reset.click()
+            assert stop_tile.locator(".widget-value").inner_text() == "00:00"
+            assert stop_tile.locator(".widget-sub").inner_text() == "Tap to start"
+            assert stop_lap.is_disabled() and stop_reset.is_disabled()
+
+            # Pomodoro: real Focus -> Break phase handoff, Skip and Reset without stray clicks.
+            pomo_tile = page.locator("#screen-deck .grid .tile.is-widget[data-widget='pomodoro_timer']")
+            pomo_skip = pomo_tile.locator(".timer-action[aria-label='Switch to break']")
+            pomo_reset = pomo_tile.locator(".timer-action[aria-label='Reset Pomodoro timer']")
+            assert pomo_skip.count() == 1
+            assert pomo_tile.get_attribute("data-phase") == "focus"
+            assert pomo_tile.locator(".widget-value").inner_text() == "00:01"
+            assert pomo_reset.is_disabled()
+            page.wait_for_timeout(150)     # clear the stopwatch reset tap debounce
+            page.evaluate("window.__vibes = []")
+            pomo_tile.locator(".widget-value").click()
+            assert 45 in page.evaluate("window.__vibes"), "pomodoro tap must buzz"
+            page.wait_for_selector("#screen-deck .tile.is-widget[data-widget='pomodoro_timer'].is-break", timeout=5000)
+            assert pomo_tile.get_attribute("data-phase") == "break"
+            assert pomo_tile.locator(".widget-value").inner_text() == "00:01"
+            assert "Focus done · Break ready" in pomo_tile.locator(".widget-sub").inner_text()
+            pomo_tile.locator(".timer-action[aria-label='Switch to focus']").click()
+            assert pomo_tile.get_attribute("data-phase") == "focus"
+            assert "is-break" not in (pomo_tile.get_attribute("class") or "")
+            assert pomo_tile.locator(".widget-sub").inner_text() == "Focus · tap to start"
+            assert pomo_tile.locator(".widget-value").inner_text() == "00:01"
+            assert pomo_reset.is_disabled()
+            pomo_tile.locator(".widget-value").click()
+            page.wait_for_selector("#screen-deck .tile.is-widget[data-widget='pomodoro_timer'].is-running", timeout=3000)
+            pomo_reset.click()
+            assert not pomo_tile.evaluate("el => el.classList.contains('is-running')")
+            assert pomo_tile.locator(".widget-value").inner_text() == "00:01"
+            assert pomo_tile.locator(".widget-sub").inner_text() == "Focus · tap to start"
+            assert pomo_reset.is_disabled()
+
+            # Every remaining catalog widget renders either real data or an explicit unavailable state.
+            def widget_tile(widget_key):
+                loc = page.locator(f"#screen-deck .grid .tile.is-widget[data-widget='{widget_key}']")
+                assert loc.count() == 1, f"missing widget {widget_key}"
+                return loc
+
+            date_w = widget_tile("date")
+            assert re.search(r"\d", date_w.locator(".widget-value").inner_text())
+            digital_w = widget_tile("digital_clock")
+            assert digital_w.get_attribute("data-style") == "large"
+            assert re.fullmatch(r"\d{2}:\d{2}:\d{2}", digital_w.locator(".widget-value").inner_text())
+            analog_w = widget_tile("analog_clock")
+            assert analog_w.locator("svg.widget-clockface .wc-hour").count() == 1
+            assert re.search(r"\d{1,2}:\d{2}", analog_w.locator(".widget-value").inner_text())
+            cal_w = widget_tile("date_calendar")
+            assert re.fullmatch(r"\d{1,2}", cal_w.locator(".widget-value").inner_text())
+
+            cpu_gauge = widget_tile("cpu_gauge")
+            page.wait_for_function(
+                "() => /%/.test(document.querySelector(\"#screen-deck .tile.is-widget[data-widget='cpu_gauge'] .widget-value\")?.textContent || '')",
+                timeout=10000)
+            assert cpu_gauge.locator(".widget-ring .widget-value").count() == 1
+            cpu_act = widget_tile("cpu_activity")
+            page.wait_for_function(
+                "() => { const c = document.querySelector(\"#screen-deck .tile.is-widget[data-widget='cpu_activity'] canvas.widget-spark\");"
+                " return c && c.width > 0; }", timeout=5000)
+            assert re.search(r"%", cpu_act.locator(".widget-value").inner_text())
+            gpu_w = widget_tile("gpu_monitor")
+            gpu_text = gpu_w.locator(".widget-value").inner_text()
+            if "is-unavailable" in (gpu_w.get_attribute("class") or ""):
+                assert gpu_text == "—", gpu_text
+            else:
+                assert re.fullmatch(r"\d+%", gpu_text), gpu_text
+            temp_w = widget_tile("temperature_monitor")
+            assert temp_w.get_attribute("data-style") == "minimal"
+            assert temp_w.locator(".widget-ring").count() == 0
+            assert temp_w.locator(".tile-meter.widget-meter").evaluate("el => getComputedStyle(el).display") == "none"
+            assert temp_w.locator(".widget-sub").evaluate("el => getComputedStyle(el).display") == "none"
+            temp_text = temp_w.locator(".widget-value").inner_text()
+            assert temp_text == "—" or re.fullmatch(r"-?\d+°C", temp_text), temp_text
+            disk_w = widget_tile("disk_monitor")
+            page.wait_for_function(
+                "() => /%/.test(document.querySelector(\"#screen-deck .tile.is-widget[data-widget='disk_monitor'] .widget-value\")?.textContent || '')",
+                timeout=10000)
+            assert disk_w.locator(".widget-ring").count() == 1
+            overview = widget_tile("system_overview")
+            page.wait_for_function(
+                "() => /%/.test(document.querySelector(\"#screen-deck .tile.is-widget[data-widget='system_overview'] .widget-value\")?.textContent || '')",
+                timeout=10000)
+            assert "RAM" in overview.locator(".widget-sub").inner_text()
+
+            nm = widget_tile("network_monitor")
+            page.wait_for_function(
+                "() => { const c = document.querySelector(\"#screen-deck .tile.is-widget[data-widget='network_monitor'] canvas.widget-spark\");"
+                " return c && c.width > 0; }", timeout=5000)
+            assert "↓" in nm.locator(".widget-value").inner_text()
+            ns = widget_tile("network_speed")
+            assert ns.locator(".widget-sub").inner_text() == "Network speed"
+            assert "↓" in ns.locator(".widget-value").inner_text()
+            nt = widget_tile("network_traffic")
+            assert nt.locator(".widget-sub").inner_text() == "Session traffic"
+            nt_text = nt.locator(".widget-value").inner_text()
+            assert "↓" in nt_text and "GB" in nt_text, nt_text
+            cq = widget_tile("connection_quality")
+            page.wait_for_function(
+                "() => /^(Good|Lagging|Stale)$/.test(document.querySelector(\"#screen-deck .tile.is-widget[data-widget='connection_quality'] .widget-value\")?.textContent || '')",
+                timeout=10000)
+            assert "Synced" in cq.locator(".widget-sub").inner_text()
+            conn_stats = call("GET", "/api/system/stats", None, {"Authorization": f"Bearer {token}"})["stats"]
+            cwifi = conn_stats.get("wifi")
+            if cwifi and cwifi.get("connected") and cwifi.get("quality") is not None:
+                page.wait_for_function(
+                    "() => /Wi-Fi \\d+%/.test(document.querySelector(\"#screen-deck .tile.is-widget[data-widget='connection_quality'] .widget-sub\")?.textContent || '')",
+                    timeout=10000)
+
+            vol = widget_tile("volume")
+            assert vol.locator(".tile-meter.widget-meter").count() == 1
+            assert re.fullmatch(r"\d+%|Muted|—", vol.locator(".widget-value").inner_text())
+            assert vol.locator(".widget-sub").inner_text() == "Master volume"
+            vg = widget_tile("volume_gauge")
+            assert vg.locator(".widget-ring").count() == 1
+            assert re.fullmatch(r"\d+%|Muted|—", vg.locator(".widget-value").inner_text())
+            art_w = widget_tile("album_art")
+            assert art_w.locator(".widget-value").inner_text() == "Around the World"
+            assert art_w.locator(".widget-sub").inner_text() == "Daft Punk · Spotify"
+            page.wait_for_function(
+                "() => { const art = document.querySelector(\"#screen-deck .tile.is-widget[data-widget='album_art'] .widget-art.album-art-lg\");"
+                " return art && art.classList.contains('has-art')"
+                " && /\\/api\\/art\\/[0-9a-f]{24}/.test(art.style.backgroundImage || ''); }", timeout=10000)
+            ms = widget_tile("media_status")
+            assert ms.locator(".widget-value").inner_text() == "Around the World"
+            assert ms.locator(".widget-sub").inner_text() == "Playing · Spotify"
+            ao = widget_tile("audio_output")
+            page.wait_for_function(
+                "() => document.querySelector(\"#screen-deck .tile.is-widget[data-widget='audio_output'] .widget-value\")?.textContent === 'Built-in Audio Analog Stereo'",
+                timeout=10000)
+            assert ao.locator(".widget-sub").inner_text() == "Audio output"
+
+            td = widget_tile("text_display")
+            assert td.locator(".widget-value").inner_text() == "Hello deck"
+            assert td.locator(".widget-sub").inner_text() == "Custom text"
+            img_w = widget_tile("image_display")
+            assert img_w.locator(".widget-value").inner_text() == "Cover art"
+            assert img_w.locator(".widget-image").count() == 1
+            assert img_w.locator(".widget-image").get_attribute("src") == art_path
+            img_w.scroll_into_view_if_needed()
+            page.wait_for_function(
+                "() => { const im = document.querySelector(\"#screen-deck .tile.is-widget[data-widget='image_display'] .widget-image\");"
+                " return im && im.complete && im.naturalWidth > 0; }", timeout=5000)
+            counter = widget_tile("counter")
+            assert counter.locator(".widget-value").inner_text() == "7"
+            assert counter.locator(".widget-sub").inner_text() == "of 10"
+            assert counter.evaluate("el => el.style.getPropertyValue('--level')") == "70%"
+            status_w = widget_tile("status_indicator")
+            assert status_w.locator(".widget-value").inner_text() == "Check doors"
+            assert status_w.locator(".widget-sub").inner_text() == "Warning"
+            assert status_w.get_attribute("data-state") == "warn"
+            assert status_w.locator(".widget-status-dot").get_attribute("data-state") == "warn"
+            shortcut = widget_tile("shortcut_info")
+            assert shortcut.locator(".widget-value").inner_text() == "Open panel"
+            assert shortcut.locator(".widget-sub").inner_text() == "Long press"
 
             # Typed options round-trip through the laptop's config alongside plain widget actions.
             saved_cfg = json.loads((Path(tmp.name) / "phonedeck" / "config.json").read_text())
@@ -1000,21 +1279,42 @@ esac
                 "options": {"style": "large", "timezone": "Asia/Tokyo"}}, by_label["World clock"]
             assert by_label["Progress bar"]["action"]["options"] == {
                 "style": "ring", "progress": 37, "accent": "#ff8800"}, by_label["Progress bar"]
+            assert by_label["RAM monitor"]["action"]["options"] == {"style": "linear"}, by_label["RAM monitor"]
             assert by_label["Countdown timer"]["action"]["options"] == {"duration": 2}, by_label["Countdown timer"]
             assert by_label["Audio spectrum"]["action"]["options"] == {"style": "mirror"}, by_label["Audio spectrum"]
             assert by_label["Wi-Fi status"]["action"] == {"type": "widget", "value": "wifi_status"}, by_label["Wi-Fi status"]
+            assert by_label["Connection quality"]["action"] == {
+                "type": "widget", "value": "connection_quality"}, by_label["Connection quality"]
+            assert by_label["Temperature monitor"]["action"]["options"] == {"style": "minimal"}
+            assert by_label["Pomodoro timer"]["action"]["options"] == {"duration": 1}
+            assert by_label["Text display"]["action"]["options"] == {"text": "Hello deck"}
+            assert by_label["Image display"]["action"]["options"] == {"text": "Cover art", "image": art_path}
+            assert by_label["Counter"]["action"]["options"] == {"counter": 7, "target": 10}
+            assert by_label["Status indicator"]["action"]["options"] == {"state": "warn", "text": "Check doors"}
+            assert by_label["Shortcut information"]["action"]["options"] == {
+                "text": "Open panel", "detail": "Long press"}
 
-            # Remove the temporary expanded widgets again so the layout checks keep the same deck.
+            # Remove the temporary widgets again so the layout checks keep the same deck.
             page.click("#screen-deck button:has-text('Edit deck')")
             page.wait_for_selector("#screen-deck .grid.editing", timeout=5000)
-            for label in ("World clock", "Progress bar", "Countdown timer", "Wi-Fi status", "Audio spectrum"):
-                page.locator("#screen-deck .grid .tile", has_text=label).click()
+            for widget_key in (
+                "world_clock", "progress_bar", "ram_monitor", "countdown_timer", "wifi_status", "audio_spectrum",
+                "date", "digital_clock", "analog_clock", "date_calendar", "stopwatch", "pomodoro_timer",
+                "cpu_gauge", "cpu_activity", "gpu_monitor", "temperature_monitor", "network_monitor",
+                "disk_monitor", "system_overview", "volume", "album_art", "volume_gauge", "media_status",
+                "audio_output", "network_speed", "connection_quality", "network_traffic",
+                "text_display", "image_display", "counter", "status_indicator", "shortcut_info",
+            ):
+                tile = page.locator(f"#screen-deck .grid .tile.is-widget[data-widget='{widget_key}']")
+                assert tile.count() == 1, widget_key
+                tile.click()
                 page.wait_for_selector("#sheet:not([hidden])", timeout=5000)
                 page.click("#sheet .actions button.btn.danger:has-text('Delete')")
                 page.wait_for_selector("#dialog:not([hidden])", timeout=5000)
                 page.click("#dialog button:has-text('Delete')")
                 page.wait_for_selector("#sheet[hidden]", state="attached", timeout=5000)
-                assert page.locator("#screen-deck .grid .tile", has_text=label).count() == 0, label
+                assert page.locator(
+                    f"#screen-deck .grid .tile.is-widget[data-widget='{widget_key}']").count() == 0, widget_key
             page.click("#screen-deck button:has-text('Done')")
             page.wait_for_selector("#screen-deck button:has-text('Edit deck')", timeout=5000)
 
@@ -1969,7 +2269,7 @@ esac
             assert not errors, "browser errors: " + "; ".join(errors)
             browser.close()
 
-        print("UI smoke OK — five screens, live telemetry + graphs, fan Auto/Max, audio output/mixer/scenes, multi-action buttons, page/back/toggle keys, live + expanded widgets with options/real/missing data, Dynamic + Classic deck modes, starter decks + profile export, real icons, drag reorder, context triggers, adaptive landscape focus deck, live capabilities, app mixer + scenes, Party mode audio levels, Aura + Techno modes, Add app/command, Tools, no browser errors")
+        print("UI smoke OK — five screens, live telemetry + graphs, fan Auto/Max, audio output/mixer/scenes, multi-action buttons, page/back/toggle keys, full 35-widget catalog with options/real/missing data, timer lap/skip/reset, Dynamic + Classic deck modes, starter decks + profile export, real icons, drag reorder, context triggers, adaptive landscape focus deck, live capabilities, app mixer + scenes, Party mode audio levels, Aura + Techno modes, Add app/command, Tools, no browser errors")
         print(f"screenshot: {dashboard_shot} (dashboard), {cooling_shot} (cooling), {audio_shot} (audio), "
               f"{graphs_shot} (graphs), {deck_shot} (deck), {macro_shot} (multi-action editor), {toggle_shot} "
               f"(toggle editor), {icon_shot} (icon upload), {widgets_shot} (live widgets), "

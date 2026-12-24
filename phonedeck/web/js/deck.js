@@ -1,7 +1,7 @@
 /* Deck: Stream deck button matrix, multi-page selector, and button editor. */
 import { $, S, bus, buzz, closeSheet, confirmDialog, h, icon, openSheet, rand, skeleton, syncDisabled, textDialog, toast } from "./core.js";
 import { api } from "./conn.js";
-import { WIDGETS, WIDGET_ICONS, deckStrip, deckTile, pressButton, widgetDefaults, widgetOptionsEditor } from "./widgets.js";
+import { WIDGETS, WIDGET_CATEGORY_LABELS, WIDGET_CATEGORY_ORDER, WIDGET_ICONS, deckStrip, deckTile, pressButton, widgetCategory, widgetDefaults, widgetOptionsEditor } from "./widgets.js";
 import { createIconUpload } from "./icon-upload.js";
 
 const root = $("#screen-deck");
@@ -740,7 +740,23 @@ function openEditor(existing, preset = "") {
     return s;
   });
   const typeSel = h("select", { id: "ed-type" }, TYPES.map(([v, t]) => h("option", { value: v, selected: d.action.type === v }, t)));
+  const widgetNames = new Set(WIDGETS.map(([, name]) => name));
   const valSel = h("select", { "aria-label": "Which one" });
+  const widgetPicker = h("div", { class: "widget-picker", hidden: true });
+  const widgetCategoryRow = h("div", { class: "chips widget-category-chips", role: "group", "aria-label": "Widget category" });
+  let widgetCategoryFilter = "all";
+  const widgetCategoryButtons = [["all", "All"], ...WIDGET_CATEGORY_ORDER.map((c) => [c, WIDGET_CATEGORY_LABELS[c]])]
+    .map(([value, text]) => {
+      const button = h("button", { type: "button", "data-category": value, "aria-pressed": value === "all" }, text);
+      button.onclick = () => {
+        widgetCategoryFilter = value;
+        for (const b of widgetCategoryButtons) b.setAttribute("aria-pressed", String(b.dataset.category === value));
+        paintWidgetChoices("", true);
+      };
+      return button;
+    });
+  widgetCategoryRow.append(...widgetCategoryButtons);
+  widgetPicker.append(h("span", { class: "lab" }, "Category"), widgetCategoryRow);
   const macroBox = h("div", { class: "macro-builder", hidden: true });
   const toggleBox = h("div", { class: "toggle-builder", hidden: true });
   const widgetNote = h("p", { class: "helper-text", hidden: true },
@@ -914,6 +930,7 @@ function openEditor(existing, preset = "") {
     macroBox.hidden = !isMacro;
     toggleBox.hidden = !isToggle;
     widgetNote.hidden = !isWidget;
+    widgetPicker.hidden = !isWidget;
     widgetOptionsBox.hidden = !isWidget;
     confField.hidden = isPage || isBack || isWidget;
     if (confField.hidden) conf.checked = false;
@@ -930,20 +947,52 @@ function openEditor(existing, preset = "") {
       valSel.replaceChildren();
       return;
     }
+    if (isWidget) {
+      paintWidgetChoices(t === d.action.type ? d.action.value : "");
+      renderWidgetOptions();
+      return;
+    }
     const opts = isPage ? pageOptions() : optionsFor(t);
     valSel.replaceChildren(...opts.map(([v, n]) => h("option", { value: v }, n)));
     valSel.value = t === d.action.type && opts.some((o) => o[0] === d.action.value) ? d.action.value : (opts[0] ? opts[0][0] : "");
-    if (isWidget) renderWidgetOptions();
-    else widgetOptionsBox.replaceChildren();
+    widgetOptionsBox.replaceChildren();
   };
   const renderWidgetOptions = () => {
     if (typeSel.value !== "widget") { widgetOptionsBox.hidden = true; return; }
     widgetOptionsBox.hidden = false;
     widgetOptionsBox.replaceChildren(widgetOptionsEditor(valSel.value, widgetOptions, (next) => { widgetOptions = next; }));
   };
-  const widgetNames = new Set(WIDGETS.map(([, name]) => name));
+  const paintWidgetChoices = (preferred = "", selectOnChange = false) => {
+    const before = valSel.value;
+    const visible = WIDGETS.filter(([value]) =>
+      widgetCategoryFilter === "all" || widgetCategory(value) === widgetCategoryFilter);
+    const groups = widgetCategoryFilter === "all"
+      ? WIDGET_CATEGORY_ORDER
+          .map((category) => [WIDGET_CATEGORY_LABELS[category],
+            visible.filter(([value]) => widgetCategory(value) === category)])
+          .filter(([, items]) => items.length)
+      : [[WIDGET_CATEGORY_LABELS[widgetCategoryFilter] || "Widgets", visible]];
+    valSel.replaceChildren(...groups.map(([label, items]) =>
+      h("optgroup", { label }, items.map(([value, name]) => h("option", { value }, name)))));
+    const keep = preferred || before;
+    if (visible.some(([value]) => value === keep)) valSel.value = keep;
+    else valSel.value = visible[0] ? visible[0][0] : "";
+    if (selectOnChange && valSel.value !== before) applyWidgetSelection();
+  };
+  const applyWidgetSelection = () => {
+    const meta = WIDGETS.find(([value]) => value === valSel.value);
+    if (!meta) return;
+    if (!label.value.trim() || widgetNames.has(label.value.trim())) label.value = meta[1];
+    if (!ico.value.trim() || Object.values(WIDGET_ICONS).includes(ico.value)) ico.value = WIDGET_ICONS[meta[0]];
+    widgetOptions = null;
+    renderWidgetOptions();
+  };
   typeSel.onchange = () => {
     const type = typeSel.value;
+    if (type === "widget") {
+      widgetCategoryFilter = "all";
+      for (const b of widgetCategoryButtons) b.setAttribute("aria-pressed", String(b.dataset.category === "all"));
+    }
     const hadWidgetLabel = widgetNames.has(label.value.trim());
     d.action = { type, value: "" };
     if (type === "widget" && (!label.value.trim() || label.value.trim() === "New button" || hadWidgetLabel)) {
@@ -957,12 +1006,7 @@ function openEditor(existing, preset = "") {
   };
   valSel.addEventListener("change", () => {
     if (typeSel.value !== "widget") return;
-    const meta = WIDGETS.find(([value]) => value === valSel.value);
-    if (!meta) return;
-    if (!label.value.trim() || widgetNames.has(label.value.trim())) label.value = meta[1];
-    if (!ico.value.trim() || Object.values(WIDGET_ICONS).includes(ico.value)) ico.value = WIDGET_ICONS[meta[0]];
-    widgetOptions = null;
-    renderWidgetOptions();
+    applyWidgetSelection();
   });
   fill();
 
@@ -1049,7 +1093,7 @@ function openEditor(existing, preset = "") {
       iconUpload.el,
       h("p", { class: "helper-text" }, "Theme icon name, absolute image path, or an icon uploaded from this phone. Leave blank to use the app's system icon automatically.")),
     h("div", { class: "field" }, h("span", { class: "lab" }, "Colour"), h("div", { class: "row-wrap" }, swatches)),
-    h("div", { class: "field" }, h("label", { for: "ed-type" }, "What it does"), typeSel, valSel, macroBox, toggleBox, widgetNote, widgetOptionsBox),
+    h("div", { class: "field" }, h("label", { for: "ed-type" }, "What it does"), typeSel, widgetPicker, valSel, macroBox, toggleBox, widgetNote, widgetOptionsBox),
     confField,
     h("div", { class: "actions" },
       h("button", { class: "btn primary", onclick: save }, "Save"),

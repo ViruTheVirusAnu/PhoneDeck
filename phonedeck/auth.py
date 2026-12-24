@@ -14,6 +14,7 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+from . import compat
 from .config import atomic_write_json
 
 log = logging.getLogger("phonedeck.auth")
@@ -48,7 +49,7 @@ class Auth:
         self._last_save = 0.0
         if self.path.exists():
             try:
-                os.chmod(self.path, 0o600)   # tighten files written by older versions
+                compat.restrict_path(self.path)   # tighten files written by older versions
                 raw = json.loads(self.path.read_text(encoding="utf-8"))
             except (OSError, ValueError) as e:
                 log.warning("Ignoring unreadable devices file %s: %s", self.path, e)

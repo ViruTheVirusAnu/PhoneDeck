@@ -35,6 +35,27 @@ All notable changes to PhoneDeck will be documented here.
   The audio spectrum shares a ref-counted real output-level stream with Party mode, Audio Output reads
   `/api/outputs` through a 15-second cache, and hidden or removed widgets stop updating. Existing plain widget
   actions and configs remain valid.
+- **Widget follow-up: real Wi-Fi telemetry, gauge styles, timer controls and grouped picker.** System telemetry
+  now includes an additive, read-only `wifi` record built from `/proc/net/wireless` and `/sys/class/net`
+  (interface, connected state, derived signal quality, signal/noise dBm and link speed when reported; no scan,
+  SSID, credentials or subprocess). **Wi-Fi status** shows that real link or an explicit disconnected/unavailable
+  state, and **Connection quality** adds the Wi-Fi signal to sync recency. System gauges (CPU, RAM, GPU,
+  temperature, disk) expose Ring, Linear and Minimal style options. Timers gain Stopwatch Lap/Reset, Countdown
+  Reset and a Pomodoro Focus/Break cycle with Skip/Reset, real tap haptics and disabled-until-relevant controls.
+  The widget picker is grouped by category with filter chips while keeping existing button ids and plain widget
+  action/config compatibility. Browser smoke coverage now walks the remaining widget catalog and timer flows.
+- **Windows and macOS compatibility.** PhoneDeck now runs on Windows and macOS without new Python dependencies while
+  keeping Linux paths, commands and integrations unchanged. Config, device data and icons use the native per-user
+  location (`%APPDATA%\PhoneDeck`, `~/Library/Application Support/PhoneDeck`), with platform default apps/commands,
+  app discovery (Windows Start menu via PowerShell; macOS `.app` bundles), active-window page triggers (Win32
+  foreground window; macOS `lsappinfo`), telemetry and battery parsers, detached launching and platform-aware
+  `doctor` diagnostics. Master volume uses Core Audio on Windows and `osascript` on macOS; Windows sends system media
+  keys (no now-playing metadata), while macOS controls Spotify/Music through AppleScript. Clipboard uses PowerShell on
+  Windows and `pbcopy`/`pbpaste` on macOS; soundboards use `winsound`/MCI on Windows and `afplay` on macOS. Linux-only
+  features — HP fan Auto/Max, PipeWire output switching and app mixer/scenes, Party mode audio reactivity/audio
+  spectrum, and Wi-Fi widget telemetry — return explicit unavailable states elsewhere. UI hints are platform-neutral
+  or show the unavailable reason, and README/TESTING document the support matrix. Cross-platform paths and parsers
+  are covered by mocked Windows/macOS tests in `tests/test_compat.py`.
 
 ### Changed
 - The web pairing screen reads only an exact `#pair=<6 digits>` fragment, prefills the one-time code and removes

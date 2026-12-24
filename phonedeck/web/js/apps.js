@@ -357,7 +357,7 @@ function render() {
         } else {
           empty.append(
             h("strong", {}, "No applications discovered"),
-            "PhoneDeck scans XDG .desktop entries. Install an app, then rescan, or add one manually.");
+            "PhoneDeck scans installed applications. Install an app, then rescan, or add one manually.");
           if (S.canManage) {
             empty.append(h("div", { class: "row-wrap", style: "justify-content:center;margin-top:12px" },
               h("button", { class: "btn small", onclick: () => load(true) }, icon("refresh"), "Rescan"),
@@ -620,7 +620,7 @@ function openCommandEditor(existing, prefill) {
   const argvInput = h("input", {
     type: "text", id: "cmd-argv",
     value: base ? (Array.isArray(base.argv) ? formatArgv(base.argv) : base.argv) : "",
-    placeholder: "e.g. loginctl lock-session",
+    placeholder: "e.g. lock screen command",
   });
 
   // Auto-slug ID from name if user hasn't typed an ID
@@ -724,7 +724,7 @@ function openCommandEditor(existing, prefill) {
     h("div", { class: "field" },
       h("label", { for: "cmd-argv" }, "Command & arguments"),
       argvInput,
-      h("p", { class: "helper-text" }, "Example: loginctl lock-session or notify-send PhoneDeck \"Hello\"")),
+      h("p", { class: "helper-text" }, "First argument is the executable; following arguments are passed as-is. The templates adapt to this laptop's OS.")),
     h("div", { class: "actions" }, ...actionButtons),
   ], { label: isEdit ? "Edit command" : "Add command" });
 }

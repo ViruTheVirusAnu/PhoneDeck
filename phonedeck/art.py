@@ -21,6 +21,8 @@ from collections import OrderedDict
 from pathlib import Path
 from threading import Lock
 
+from . import compat
+
 log = logging.getLogger("phonedeck.art")
 
 ART_ID_RE = re.compile(r"^[0-9a-f]{24}$")
@@ -88,7 +90,10 @@ def _media_type(data):
 
 def _read_local(path_text):
     try:
-        path = Path(urllib.parse.unquote(path_text))
+        local = urllib.parse.unquote(path_text)
+        if compat.is_windows() and len(local) >= 3 and local[0] == "/" and local[2] == ":":
+            local = local[1:]
+        path = Path(local)
         info = path.stat()
         if not path.is_file() or not (0 < info.st_size <= MAX_ART_BYTES):
             return None

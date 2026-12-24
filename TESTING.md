@@ -2,8 +2,10 @@
 
 ## 1. Python unit / integration suite
 
-PhoneDeck uses Python's standard `unittest` framework. No server, network or desktop tools are required: the suite
-installs tiny fake `wpctl`, `playerctl` and `loginctl` programs on `PATH` and uses temporary config files.
+PhoneDeck uses Python's standard `unittest` framework. No server, network or real desktop tools are required: the
+suite installs tiny fake `wpctl`, `playerctl` and `loginctl` programs on `PATH` and uses temporary config files.
+`tests/test_compat.py` additionally mocks Windows and macOS platform checks on Linux to exercise their paths, parsers,
+defaults and unavailable states; this is not an on-device test.
 
 From the project root:
 
@@ -11,8 +13,9 @@ From the project root:
 python3 -m unittest discover -s tests -v
 ```
 
-Expected: **369 tests, OK**. To run a single file directly, use `.venv/bin/python -m unittest tests.test_hardening -v`
-(or `python3 -m unittest tests.test_hardening -v` in an environment with `requirements.txt` installed).
+Expected: **435 tests, OK**. To run a single file directly, use `.venv/bin/python -m unittest tests.test_hardening -v`
+(or `python3 -m unittest tests.test_hardening -v` in an environment with `requirements.txt` installed). Cross-platform
+regression coverage runs with `.venv/bin/python -m unittest tests.test_compat -v`.
 
 What is covered:
 
@@ -25,6 +28,7 @@ What is covered:
 | HTTP glue, headers, sounds, telemetry, backups | `test_server_glue.py`, `test_hardening.py` |
 | Apps/commands manager, clipboard, discovered apps | `test_app_command_manager.py`, `test_hardening.py`, `test_stage2_discovery.py` |
 | Icon theme resolution, safe icon serving, fallbacks | `test_icons.py` |
+| Mocked Windows/macOS paths, parsers, native branches and unavailable states | `test_compat.py` |
 | Context-page triggers and active-window adapters | `test_profiles.py`, `test_activewindow.py` |
 | HP fan status and the fixed Auto/Max helper | `test_fans.py` |
 | Audio output parsing/validation and the narrow `wpctl set-default` path | `test_outputs.py` |
@@ -59,7 +63,9 @@ part of `unittest discover`.
 
 CI runs this test on every push with Python 3.14 and keeps `/tmp/phonedeck-*.png` as the
 `phonedeck-ui-screenshots` artifact. The README screenshots are taken from the same fake-data run, so they never
-contain a real laptop name, telemetry, app list or audio state.
+contain a real laptop name, telemetry, app list or audio state. The smoke harness currently exercises the Linux
+fake-tool environment; Windows/macOS runtime compatibility still needs a manual run on those hosts (the mocked suite
+only verifies the code branches).
 
 ```bash
 python3 -m pip install -r requirements-dev.txt

@@ -9,6 +9,7 @@ from __future__ import annotations
 import re
 import shutil
 
+from . import compat
 from .errors import ActionError
 from .system import run
 
@@ -54,14 +55,21 @@ def parse_status(text):
 
 
 def tool_status():
+    if not compat.is_linux():
+        return {"wpctl": False}
     return {"wpctl": bool(shutil.which("wpctl"))}
 
 
 def available():
+    if not compat.is_linux():
+        return False
     return tool_status()["wpctl"]
 
 
 def availability_reason():
+    if not compat.is_linux():
+        return ("Output switching requires WirePlumber (wpctl) and is only available on Linux "
+                f"(this host is {compat.platform_name()})")
     if not available():
         return "wpctl is not installed (package: wireplumber)"
     return None
@@ -69,7 +77,7 @@ def availability_reason():
 
 async def list_outputs():
     """Return the live output devices, or [] when wpctl cannot report them."""
-    if not shutil.which("wpctl"):
+    if not compat.is_linux() or not shutil.which("wpctl"):
         return []
     try:
         rc, out, _ = await run(["wpctl", "status"], timeout=STATUS_TIMEOUT)
@@ -102,6 +110,8 @@ def _output_id(value):
 
 
 async def _wpctl(args):
+    if not compat.is_linux():
+        raise ActionError(availability_reason(), "unavailable")
     rc, _, err = await run(["wpctl", *args])
     if rc != 0:
         raise ActionError((err.strip() or "wpctl could not change the output device")[:120])
@@ -110,6 +120,8 @@ async def _wpctl(args):
 async def set_default(output_id):
     """Switch the default sink, accepting only a currently listed output id."""
     oid = _output_id(output_id)
+    if not compat.is_linux():
+        raise ActionError(availability_reason(), "unavailable")
     target = next((o for o in await list_outputs() if o["id"] == oid), None)
     if not target:
         raise ActionError("That output device is no longer available", "not_found")

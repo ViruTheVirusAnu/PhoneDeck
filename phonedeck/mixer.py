@@ -16,6 +16,7 @@ import re
 import shutil
 import time
 
+from . import compat
 from .errors import ActionError
 from .system import parse_volume, run
 
@@ -104,6 +105,8 @@ def parse_pw_dump(text):
 
 def tool_status():
     """Which external tools this feature needs are present."""
+    if not compat.is_linux():
+        return {"pw-dump": False, "wpctl": False}
     return {
         "pw-dump": bool(shutil.which("pw-dump")),
         "wpctl": bool(shutil.which("wpctl")),
@@ -112,11 +115,16 @@ def tool_status():
 
 def available():
     """True when both PipeWire tools this feature needs are installed."""
+    if not compat.is_linux():
+        return False
     return all(tool_status().values())
 
 
 def availability_reason():
     """A precise, user-facing reason when the mixer cannot work, else None."""
+    if not compat.is_linux():
+        return ("The per-app volume mixer requires PipeWire and is only available on Linux "
+                f"(this host is {compat.platform_name()})")
     status = tool_status()
     problems = []
     if not status["pw-dump"]:
@@ -147,6 +155,8 @@ async def _fill_missing_levels(streams):
 async def list_streams(force=False):
     """Return the apps currently playing audio, sorted by name."""
     global _cache, _cache_at
+    if not compat.is_linux():
+        return []
     now = time.monotonic()
     if not force and _cache is not None and now - _cache_at < CACHE_TTL:
         return [dict(stream) for stream in _cache]
@@ -174,6 +184,8 @@ def _stream_id(value):
 
 async def _known(stream_id):
     """Accept only ids that are playing right now."""
+    if not compat.is_linux():
+        raise ActionError(availability_reason(), "unavailable")
     sid = _stream_id(stream_id)
     if not any(stream["id"] == sid for stream in await list_streams()):
         raise ActionError("That app is no longer playing audio", "not_found")
@@ -181,6 +193,8 @@ async def _known(stream_id):
 
 
 async def _wpctl(args):
+    if not compat.is_linux():
+        raise ActionError(availability_reason(), "unavailable")
     rc, _, err = await run(["wpctl", *args])
     if rc != 0:
         raise ActionError((err.strip() or "wpctl could not change this app's volume")[:120])
@@ -209,6 +223,8 @@ async def set_all_muted(muted):
     """Mute or unmute every app that is playing right now."""
     if not isinstance(muted, bool):
         raise ActionError("Mute must be true or false", "bad_request")
+    if not compat.is_linux():
+        raise ActionError(availability_reason(), "unavailable")
     streams = await list_streams(force=True)
     for stream in streams:
         await _wpctl(["set-mute", stream["id"], "1" if muted else "0"])
@@ -228,6 +244,8 @@ async def solo_stream(stream_id):
 
 async def apply_preset(preset):
     """Apply a saved {app_key: {volume, muted}} scene to the apps playing now."""
+    if not compat.is_linux():
+        raise ActionError(availability_reason(), "unavailable")
     wanted = preset.get("volumes") if isinstance(preset, dict) else None
     if not isinstance(wanted, dict) or not wanted:
         return 0
