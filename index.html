@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>PhoneDeck — Your phone is the deck.</title>
-  <meta name="description" content="PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux, Windows or macOS: tactile Dynamic Deck mode, 35 live widgets, audio control, telemetry, Party mode and themes. Open source, no cloud, no account.">
+  <title>PhoneDeck — Android Stream Deck for Windows &amp; Linux</title>
+  <meta name="description" content="Turn your Android phone into a customizable Stream Deck for Windows and Linux. Control apps, media, audio, macros and live widgets — LAN-only, open source.">
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
   <meta name="theme-color" content="#0d1117">
   <meta name="color-scheme" content="dark">
   <meta name="author" content="ViruTheVirusAnu">
@@ -14,14 +15,18 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="PhoneDeck">
   <meta property="og:locale" content="en_US">
-  <meta property="og:title" content="PhoneDeck — Your phone is the deck.">
-  <meta property="og:description" content="A LAN-only, open-source control deck for your Linux, Windows or macOS desktop. Tactile Dynamic Deck mode, 35 live widgets, audio, telemetry and Party mode — no cloud, no account.">
+  <meta property="og:title" content="PhoneDeck — Android Stream Deck for Windows &amp; Linux">
+  <meta property="og:description" content="Turn Android into a Stream Deck-style control deck for Windows and Linux. Deck keys, 35 widgets, audio, macros and telemetry — no cloud, no account.">
   <meta property="og:url" content="https://viruthevirusanu.github.io/PhoneDeck/">
   <meta property="og:image" content="https://viruthevirusanu.github.io/PhoneDeck/assets/og.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="PhoneDeck — turn your Android phone into a Stream Deck-style control deck for Windows and Linux.">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="PhoneDeck — Your phone is the deck.">
-  <meta name="twitter:description" content="A LAN-only, open-source control deck for your Linux, Windows or macOS desktop with tactile deck modes and 35 live widgets.">
+  <meta name="twitter:title" content="PhoneDeck — Android Stream Deck for Windows &amp; Linux">
+  <meta name="twitter:description" content="Open-source Android Stream Deck alternative for Windows &amp; Linux: deck keys, audio, macros, 35 live widgets. LAN-only, no cloud.">
   <meta name="twitter:image" content="https://viruthevirusanu.github.io/PhoneDeck/assets/og.png">
+  <meta name="twitter:image:alt" content="PhoneDeck — Android Stream Deck for Windows &amp; Linux.">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="sitemap" type="application/xml" href="sitemap.xml">
   <link rel="stylesheet" href="styles.css">
@@ -33,8 +38,9 @@
         "@type": "WebSite",
         "@id": "https://viruthevirusanu.github.io/PhoneDeck/#website",
         "name": "PhoneDeck",
+        "alternateName": "PhoneDeck — Android Stream Deck for Windows & Linux",
         "url": "https://viruthevirusanu.github.io/PhoneDeck/",
-        "description": "PhoneDeck turns an Android phone into a LAN-only touch control deck for Linux, Windows or macOS: tactile Dynamic Deck mode, 35 live widgets, audio control, telemetry, Party mode and themes.",
+        "description": "PhoneDeck turns an Android phone into a customizable, LAN-only Stream Deck-style control deck for Windows and Linux desktops, with 35 live widgets, audio and media controls, macros, telemetry and themes. Also runs on macOS.",
         "inLanguage": "en",
         "publisher": { "@id": "https://viruthevirusanu.github.io/PhoneDeck/#author" }
       },
@@ -49,7 +55,7 @@
         "@id": "https://viruthevirusanu.github.io/PhoneDeck/#app",
         "name": "PhoneDeck",
         "url": "https://viruthevirusanu.github.io/PhoneDeck/",
-        "description": "A LAN-only, open-source control deck for Linux, Windows and macOS. Deck keys, 35 live widgets, audio control, telemetry, Party mode and haptics, controlled from a phone or mobile browser — no cloud, no account.",
+        "description": "An open-source Android Stream Deck alternative and desktop control panel for Linux, Windows and macOS. Phone-controlled deck keys, macros, audio control, 35 live widgets, telemetry and Party mode — LAN-only, no cloud, no account.",
         "applicationCategory": "UtilitiesApplication",
         "applicationSubCategory": "Remote Control",
         "operatingSystem": "Linux, Windows, macOS, Android",
@@ -63,16 +69,22 @@
         },
         "downloadUrl": "https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.2.0/app-release.apk",
         "installUrl": "https://github.com/ViruTheVirusAnu/PhoneDeck",
+        "releaseNotes": "https://github.com/ViruTheVirusAnu/PhoneDeck/releases",
         "screenshot": "https://viruthevirusanu.github.io/PhoneDeck/assets/og.png",
         "featureList": [
           "LAN-only pairing with no cloud or account",
-          "Customisable deck keys with fixed action descriptors",
+          "Android Stream Deck-style multi-page deck with fixed action descriptors and multi-action macros",
           "Tactile Dynamic Deck mode alongside calm Classic keys",
           "35 display-only live widgets across system, time, audio, network and custom data",
-          "Master volume on Linux, Windows and macOS; PipeWire output switching and per-app mixer on Linux",
+          "Master volume on Linux, Windows and macOS via wpctl, Windows Core Audio and osascript",
+          "Linux PipeWire output switching, per-app mixer and saved scenes",
+          "System media controls: playerctl/MPRIS metadata and album art on Linux, media keys on Windows, AppleScript on macOS",
+          "System media keys and Win32 telemetry on Windows PC",
           "Live system telemetry on Linux, Windows and macOS",
-          "Party mode with media, lighting and beat haptics",
-          "App discovery and command templates for Linux, Windows and macOS",
+          "App discovery and command templates: XDG desktop entries on Linux, Start menu apps on Windows, app bundles on macOS",
+          "Context page triggers via kdotool/Hyprland/Sway/X11 on Linux, Win32 foreground window on Windows, lsappinfo on macOS",
+          "Clipboard bridge, soundboard and icon cropping",
+          "Party mode with media, lighting and beat haptics; audio-reactive on Linux PipeWire",
           "Custom themes, Aura lighting, haptics and Techno mode"
         ],
         "author": { "@id": "https://viruthevirusanu.github.io/PhoneDeck/#author" }
@@ -110,7 +122,23 @@
             "name": "Is it really private?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "By design: there is no cloud relay, account system, analytics or remote access. The server only answers private-network addresses, ignores forwarded headers and requires a paired token for device routes. Read the security policy on GitHub for the full model."
+              "text": "By design: there is no cloud relay, account system, analytics or remote access. The server only answers private-network addresses, ignores forwarded headers and requires a paired token for device routes. Read the security policy for the full model."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I use PhoneDeck as a Stream Deck alternative on Windows?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. On Windows, PhoneDeck turns an Android phone into a Stream Deck-style control deck with multi-page keys, Start menu app launches, allowlisted macros, system media keys, master volume through Windows Core Audio, a PowerShell clipboard bridge, WAV/MCI soundboard, foreground-window page triggers and live Win32 telemetry. It runs manually from source with Python 3.10+; there is no Windows installer or background service yet. Linux-only PipeWire extras such as output switching, the per-app mixer and Party mode audio reactivity show an explicit Unavailable state."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What extra features does PhoneDeck unlock on Linux?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "On Linux — built and tested on CachyOS with KDE Plasma, Wayland and PipeWire — PhoneDeck adds PipeWire output switching, a per-app volume mixer with saved scenes, Party mode audio reactivity and audio spectrum from the output monitor, Wi-Fi widget telemetry from /proc/net/wireless, and safe HP fan Auto/Max control on supported laptops with the optional helper. It installs with install.sh and runs as a systemd user service; media controls use playerctl and MPRIS with metadata and album art."
             }
           },
           {
@@ -159,6 +187,7 @@
       </button>
       <nav class="site-nav" id="site-nav" aria-label="Primary">
         <a href="#features">Features</a>
+        <a href="#platforms">Platforms</a>
         <a href="#screens">Screenshots</a>
         <a href="#demo">Preview</a>
         <a href="#setup">Install</a>
@@ -179,9 +208,9 @@
       <div class="hero-bg" aria-hidden="true"></div>
       <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> LAN-only · Linux · Windows · macOS · Android</p>
-          <h1 id="hero-title">Your phone is <span class="grad">the deck.</span></h1>
-          <p class="lede">PhoneDeck turns an Android phone into a touch control surface for your Linux, Windows or macOS desktop&nbsp;— tactile deck keys, 35 live widgets, audio control, telemetry, Party mode and serious haptics. No cloud. No account. Just your Wi-Fi.</p>
+          <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span> LAN-only · Windows · Linux · macOS · Android</p>
+          <h1 id="hero-title">Your phone is a <span class="grad">Stream Deck</span> for Windows &amp; Linux.</h1>
+          <p class="lede">PhoneDeck turns your Android phone into a customizable desktop control deck for <a href="#platforms">Windows and Linux</a> — tactile deck keys, 35 live widgets, media and audio controls, macros, telemetry and serious haptics. No cloud. No account. Just your Wi-Fi.</p>
           <div class="hero-cta">
             <a class="btn btn-primary" href="https://github.com/ViruTheVirusAnu/PhoneDeck/releases/download/android-v0.2.0/app-release.apk">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 19h16"/></svg>
@@ -191,12 +220,12 @@
             <a class="btn btn-ghost" href="https://github.com/ViruTheVirusAnu/PhoneDeck" rel="noopener">View source <span aria-hidden="true">↗</span></a>
           </div>
           <ul class="hero-facts" aria-label="Highlights">
-            <li>Linux · Windows · macOS</li>
+            <li>Windows &amp; Linux</li>
             <li>35 live widgets</li>
             <li>LAN-only</li>
             <li>MIT licensed</li>
           </ul>
-          <p class="hero-fine">Free &amp; open source · Android app v0.2.0 (Android 8.0+) · web UI in any mobile browser</p>
+          <p class="hero-fine">Free &amp; open source · Android app v0.2.0 (Android 8.0+) or any mobile browser · Runs on Windows, Linux and macOS</p>
         </div>
 
         <div class="hero-visual" aria-label="PhoneDeck phone screens">
@@ -220,8 +249,8 @@
       <div class="wrap">
         <div class="section-head" data-reveal>
           <p class="eyebrow">One phone, whole laptop</p>
-          <h2 id="features-title">A control room that fits in your hand.</h2>
-          <p>Everything you reach for while music is playing, now a few thumbs away — built to stay fast, private and out of the way.</p>
+          <h2 id="features-title">A Stream Deck-style control room that fits in your hand.</h2>
+          <p>Everything you reach for while music is playing, now a few thumbs away — deck keys, audio, macros, live widgets and telemetry built to stay fast, private and out of the way.</p>
         </div>
 
         <div class="feature-grid" data-reveal>
@@ -230,7 +259,7 @@
               <span class="feature-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
               </span>
-              <h3>Deck engine with real depth</h3>
+              <h3>Stream Deck-style keys with real depth</h3>
               <p>Multi-page decks with folder and back keys. Buttons can fire media, volume, allowlisted apps and commands, two-state toggles, or multi-action sequences of up to ten steps. Switch between calm Classic keys and tactile Dynamic Deck Mode with spring release, directional lighting, depth and live category feedback. Add 35 display-only live widgets across system, time, audio, network and custom data — grouped and filterable in the picker, with gauge styles, Wi-Fi status from real Linux wireless telemetry, timer lap/skip/reset controls and explicit unavailable states.</p>
               <ul class="tag-row" aria-label="Deck extras">
                 <li>Dynamic Deck mode</li>
@@ -273,7 +302,7 @@
             <span class="feature-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4h3l5 4V6l-5 4H4Z"/><path d="M16 9.5a4 4 0 0 1 0 5m2.5-7.5a7.5 7.5 0 0 1 0 10"/></svg>
             </span>
-            <h3>Audio Control Center</h3>
+            <h3>Audio control center &amp; mixer</h3>
             <p>Master volume on Linux, Windows and macOS, plus output device switching and a per-app PipeWire mixer on Linux. Mute everything at once, then save the mix as a scene and bring it back with one tap; other platforms show an explicit Unavailable state.</p>
             <div class="mini-audio" aria-hidden="true">
               <div class="mini-audio-top">
@@ -332,7 +361,7 @@
             <span class="feature-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l4-6 4 3 4-8 4 5h2"/><path d="M3 21h18"/></svg>
             </span>
-            <h3>Live telemetry &amp; cooling</h3>
+            <h3>Live PC telemetry &amp; cooling</h3>
             <p>CPU, memory, temperature, network and disk graphs, plus fan RPM and uptime — from Linux procfs/sysfs, native Windows APIs or macOS sysctl and vm_stat. On supported HP laptops, the optional Linux helper adds safe Auto and Max fan control.</p>
             <svg class="spark" viewBox="0 0 240 54" preserveAspectRatio="none" aria-hidden="true">
               <defs>
@@ -366,13 +395,122 @@
             <span class="feature-icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="m7 9 3 3-3 3m5 0h5"/></svg>
             </span>
-            <h3>Apps, commands &amp; tools</h3>
+            <h3>Apps, macros, commands &amp; tools</h3>
             <p>Pull in discovered apps: XDG <code>.desktop</code> entries (including Flatpak, Snap and Nix) on Linux, Start menu apps on Windows, and <code>.app</code> bundles on macOS. Build allowlisted commands with platform templates, use the clipboard bridge and soundboard, and import or export deck profiles. Every action is still checked by the laptop.</p>
             <ul class="tag-row" aria-label="Tool features">
               <li>Haptics: Light / Normal / Strong</li>
               <li>Clipboard bridge</li>
               <li>Soundboard</li>
             </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Platforms -->
+    <section class="section section--platforms" id="platforms" aria-labelledby="platforms-title">
+      <div class="wrap">
+        <div class="section-head" data-reveal>
+          <p class="eyebrow">Windows &amp; Linux support</p>
+          <h2 id="platforms-title">Android control panel for Windows and Linux: what works where.</h2>
+          <p>PhoneDeck is an open-source Android Stream Deck alternative that turns your Android smartphone into a desktop control panel for Windows and Linux PCs. Use your phone to control your PC over Wi-Fi: deck keys, macros, app launching, 35 live widgets, media controls, master volume, clipboard, soundboard and live telemetry work on both. Linux adds PipeWire audio extras, Wi-Fi telemetry and HP fan control; Linux-only features show an explicit Unavailable state on Windows and macOS.</p>
+        </div>
+
+        <div class="platform-panel" data-reveal>
+          <div class="table-scroll" role="region" aria-labelledby="platforms-title" tabindex="0">
+            <table class="platform-table">
+              <caption>PhoneDeck feature availability on Linux and Windows</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Feature</th>
+                  <th scope="col">Linux</th>
+                  <th scope="col">Windows</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <th scope="row">Core deck UI, pairing, multi-page decks, apps, commands, widgets, macros, backups</th>
+                  <td><strong>Yes</strong></td>
+                  <td><strong>Yes</strong></td>
+                </tr>
+                <tr>
+                  <th scope="row">Master volume</th>
+                  <td><code>wpctl</code> (PipeWire)</td>
+                  <td>Windows Core Audio</td>
+                </tr>
+                <tr>
+                  <th scope="row">Media controls</th>
+                  <td><code>playerctl</code> / MPRIS with metadata and album art</td>
+                  <td>System media keys (play, pause, next, previous, stop; no metadata or album art)</td>
+                </tr>
+                <tr>
+                  <th scope="row">Installed app discovery</th>
+                  <td>XDG <code>.desktop</code> + Flatpak, Snap and Nix</td>
+                  <td>Start menu via PowerShell <code>Get-StartApps</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Context page triggers</th>
+                  <td><code>kdotool</code>, Hyprland, Sway, X11 tools</td>
+                  <td>Win32 foreground window (exe, class or title)</td>
+                </tr>
+                <tr>
+                  <th scope="row">System telemetry</th>
+                  <td><code>/proc</code>, <code>/sys</code>, <code>hwmon</code></td>
+                  <td>Win32 APIs, <code>netstat -e</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Clipboard bridge</th>
+                  <td><code>wl-copy</code>/<code>wl-paste</code>, <code>xclip</code> or <code>xsel</code></td>
+                  <td>PowerShell <code>Set-Clipboard</code> / <code>Get-Clipboard</code></td>
+                </tr>
+                <tr>
+                  <th scope="row">Soundboard</th>
+                  <td><code>paplay</code>, <code>pw-cat</code> or <code>aplay</code></td>
+                  <td><code>winsound</code> for WAV, Windows MCI for other formats</td>
+                </tr>
+                <tr>
+                  <th scope="row">Output switching, app mixer and scenes</th>
+                  <td>PipeWire / WirePlumber</td>
+                  <td>Unavailable</td>
+                </tr>
+                <tr>
+                  <th scope="row">Party mode audio reactivity and audio spectrum</th>
+                  <td><code>pw-cat</code> output monitor</td>
+                  <td>Unavailable</td>
+                </tr>
+                <tr>
+                  <th scope="row">Wi-Fi widget telemetry</th>
+                  <td><code>/proc/net/wireless</code> + <code>/sys/class/net</code></td>
+                  <td>Unavailable</td>
+                </tr>
+                <tr>
+                  <th scope="row">HP fan Auto/Max</th>
+                  <td>Supported HP laptops with the helper</td>
+                  <td>Unavailable</td>
+                </tr>
+                <tr>
+                  <th scope="row">Installer / background service</th>
+                  <td><code>install.sh</code> + systemd user unit</td>
+                  <td>Manual startup from source</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="table-note">Swipe the table sideways on a small screen to compare both columns. macOS runs from source too, with native AppleScript tools for media, clipboard and soundboard. Linux was built and tested on CachyOS with KDE Plasma, Wayland and PipeWire; Windows runs from source with Python 3.10+ and no Windows installer or background service yet.</p>
+        </div>
+
+        <div class="card-grid platform-grid" data-reveal>
+          <article class="sec-card">
+            <h3>Phone as a Stream Deck for Windows</h3>
+            <p>Use your Android phone as a Stream Deck-style keypad for a Windows PC: launch Start menu apps, fire allowlisted macros, press system media keys, control master volume through Windows Core Audio, paste clipboard snippets, play WAV or MCI sounds and watch live Win32 telemetry. Start it from source with Python 3.10+ — <a href="#setup">Windows setup steps</a>.</p>
+          </article>
+          <article class="sec-card">
+            <h3>Android control panel for Linux desktops</h3>
+            <p>On Linux, PhoneDeck goes further: PipeWire output switching, a per-app mixer with saved scenes, Party mode reacting to real output audio, Wi-Fi status from procfs/sysfs and safe HP fan Auto/Max on supported laptops. Install with <code>install.sh</code> as a systemd user service and control media through <code>playerctl</code> — <a href="#features">see the feature list</a>.</p>
+          </article>
+          <article class="sec-card">
+            <h3>Same phone, macOS and browser UI</h3>
+            <p>macOS runs from source with built-in <code>osascript</code>, <code>pbcopy</code>/<code>pbpaste</code>, <code>afplay</code> and <code>lsappinfo</code> integrations. Any modern mobile browser can open the paired web UI — the <a href="#android">Android app</a> is optional and adds native haptics, QR pairing and Keep screen on. Everything stays <a href="#security">LAN-only</a>.</p>
           </article>
         </div>
       </div>
@@ -400,87 +538,87 @@
 
         <div class="gallery" id="gallery" data-reveal>
           <button class="shot" type="button" data-tags="dashboard" data-caption="Dashboard — laptop status, Party mode, telemetry and cooling in a responsive bento.">
-            <span class="shot-media"><img src="assets/dashboard.png" alt="PhoneDeck Dashboard phone screen showing Studio-PC, Party mode card, telemetry tiles and cooling." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/dashboard.png" alt="PhoneDeck Dashboard phone screen showing Studio-PC, Party mode card, telemetry tiles and cooling." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Dashboard</strong><small>Status, Party mode &amp; telemetry</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="deck" data-caption="Deck — pages, a mini player strip, custom keys, a two-state Combo key and an uploaded icon tile.">
-            <span class="shot-media"><img src="assets/deck.png" alt="PhoneDeck deck screen with media controls, app keys, Combo toggle and an Uploaded icon tile." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/deck.png" alt="PhoneDeck deck screen with media controls, app keys, Combo toggle and an Uploaded icon tile." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Deck</strong><small>Pages, keys, toggles &amp; uploads</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="deck" data-caption="Dynamic Deck Mode — tactile keys with depth, spring release and live category feedback over any theme.">
-            <span class="shot-media"><img src="assets/deck-dynamic.png" alt="PhoneDeck deck in Dynamic mode with raised tactile keys, subtle lighting, live media strip and visual feedback." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/deck-dynamic.png" alt="PhoneDeck deck in Dynamic mode with raised tactile keys, subtle lighting, live media strip and visual feedback." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Dynamic Deck</strong><small>Tactile keys &amp; feedback</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="deck" data-caption="Live widgets — 35 display-only keys for system, time, audio, network and custom data, with real values or an explicit unavailable state.">
-            <span class="shot-media"><img src="assets/widgets.png" alt="PhoneDeck More page with live widgets showing now playing, world clock, CPU, progress bar, countdown timer, Wi-Fi unavailable state and audio spectrum." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/widgets.png" alt="PhoneDeck More page with live widgets showing now playing, world clock, CPU, progress bar, countdown timer, Wi-Fi unavailable state and audio spectrum." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Live widgets</strong><small>35 keys, real data only</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="themes" data-caption="Party mode — a Glow show over dimmed album art, with the remembered Beat haptics toggle.">
-            <span class="shot-media"><img src="assets/party.png" alt="Party mode Glow light show with album-art backdrop and Beat haptics on toggle." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/party.png" alt="Party mode Glow light show with album-art backdrop and Beat haptics on toggle." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Party mode</strong><small>Album art, Glow &amp; Beat haptics</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="deck" data-caption="Icon upload — pick a photo, pan and zoom the square crop, then save it to the laptop.">
-            <span class="shot-media"><img src="assets/icon-upload.png" alt="Button editor showing an uploaded custom icon reference and the Upload icon control." width="390" height="760" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/icon-upload.png" alt="Button editor showing an uploaded custom icon reference and the Upload icon control." width="390" height="760" decoding="async"></span>
             <span class="shot-cap"><strong>Icon upload</strong><small>Crop a photo on the phone</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="themes" data-caption="Aura dashboard — a neon aurora skin that shifts with laptop load and playback.">
-            <span class="shot-media"><img src="assets/aura.png" alt="Aura-skinned PhoneDeck dashboard with glowing glass cards and an aurora background." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/aura.png" alt="Aura-skinned PhoneDeck dashboard with glowing glass cards and an aurora background." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Aura dashboard</strong><small>Live aurora skin</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="themes" data-caption="Techno dashboard — a wireframe HUD with neon telemetry and a live circuit floor.">
-            <span class="shot-media"><img src="assets/techno.png" alt="Techno-skinned PhoneDeck dashboard with cyan wireframe cards and telemetry." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/techno.png" alt="Techno-skinned PhoneDeck dashboard with cyan wireframe cards and telemetry." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Techno dashboard</strong><small>Wireframe HUD telemetry</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="themes" data-caption="Aura deck — the whole deck, including controls and navigation, repainted by Aura.">
-            <span class="shot-media"><img src="assets/aura-deck.png" alt="PhoneDeck deck screen with the Aura neon glass theme applied." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/aura-deck.png" alt="PhoneDeck deck screen with the Aura neon glass theme applied." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Aura deck</strong><small>Whole-interface skin</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="themes" data-caption="Techno deck — chamfered keys, brackets and uppercase labels on the wireframe deck.">
-            <span class="shot-media"><img src="assets/techno-deck.png" alt="PhoneDeck deck screen with the Techno wireframe theme applied." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/techno-deck.png" alt="PhoneDeck deck screen with the Techno wireframe theme applied." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Techno deck</strong><small>Angular HUD keys</small></span>
           </button>
 
           <button class="shot shot--wide" type="button" data-tags="deck" data-caption="Focus mode — a full-screen landscape key matrix that fills the rows.">
-            <span class="shot-media"><img src="assets/deck-focus.png" alt="Landscape focus deck with a full-screen matrix of deck keys." width="844" height="390" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/deck-focus.png" alt="Landscape focus deck with a full-screen matrix of deck keys." width="844" height="390" decoding="async"></span>
             <span class="shot-cap"><strong>Focus mode</strong><small>Landscape key matrix</small></span>
           </button>
 
           <button class="shot shot--wide" type="button" data-tags="dashboard" data-caption="Responsive bento — on a wide screen the dashboard becomes a two-column layout with hero and Party side by side.">
-            <span class="shot-media"><img src="assets/dashboard-desktop.png" alt="PhoneDeck dashboard at desktop width showing a bento layout with hero, telemetry, cooling, media and audio cards." width="1280" height="900" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/dashboard-desktop.png" alt="PhoneDeck dashboard at desktop width showing a bento layout with hero, telemetry, cooling, media and audio cards." width="1280" height="900" decoding="async"></span>
             <span class="shot-cap"><strong>Responsive bento</strong><small>Tablet &amp; desktop dashboard</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="dashboard" data-caption="Live graphs — CPU, memory, temperature, network and disk history in a sheet.">
-            <span class="shot-media"><img src="assets/graphs.png" alt="System graphs sheet showing CPU, memory, temperature, network and disk charts." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/graphs.png" alt="System graphs sheet showing CPU, memory, temperature, network and disk charts." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Live graphs</strong><small>CPU, memory, temp &amp; network</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="themes" data-caption="Techno ignition — a short SYSTEM ONLINE boot overlay when Techno boots.">
-            <span class="shot-media"><img src="assets/techno-boot.png" alt="Techno theme ignition overlay with wireframe system-online boot graphics." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/techno-boot.png" alt="Techno theme ignition overlay with wireframe system-online boot graphics." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Techno ignition</strong><small>Boot overlay</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="themes" data-caption="Aura settings — theme choice, haptics strength and preview live in Appearance.">
-            <span class="shot-media"><img src="assets/aura-settings.png" alt="PhoneDeck settings with Aura theme and haptics controls." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/aura-settings.png" alt="PhoneDeck settings with Aura theme and haptics controls." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Aura settings</strong><small>Appearance &amp; haptics</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="themes" data-caption="Techno settings — five themes, haptics strength and preview in one place.">
-            <span class="shot-media"><img src="assets/techno-settings.png" alt="PhoneDeck settings under the Techno wireframe theme." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/techno-settings.png" alt="PhoneDeck settings under the Techno wireframe theme." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Techno settings</strong><small>Five themes, one row</small></span>
           </button>
 
           <button class="shot" type="button" data-tags="themes" data-caption="Appearance — Deck style (Classic / Dynamic) sits beside Theme, Haptics and Aura mode.">
-            <span class="shot-media"><img src="assets/settings-dynamic.png" alt="PhoneDeck Appearance settings with Theme choices, Deck style Classic and Dynamic, haptics strength and Aura mode." width="390" height="844" decoding="async"></span>
+            <span class="shot-media"><img loading="lazy" src="assets/settings-dynamic.png" alt="PhoneDeck Appearance settings with Theme choices, Deck style Classic and Dynamic, haptics strength and Aura mode." width="390" height="844" decoding="async"></span>
             <span class="shot-cap"><strong>Deck style settings</strong><small>Classic or Dynamic, remembered</small></span>
           </button>
         </div>
@@ -521,8 +659,8 @@
       <div class="wrap">
         <div class="section-head" data-reveal>
           <p class="eyebrow">Install</p>
-          <h2 id="setup-title">Running in three steps.</h2>
-          <p>One desktop service, one phone browser (or the beta Android app), same Wi-Fi. Linux keeps the full installer and integration set; Windows and macOS run from source.</p>
+          <h2 id="setup-title">Install PhoneDeck on Linux or Windows.</h2>
+          <p>One desktop service, one phone browser (or the beta Android app), same Wi-Fi. Linux uses the full installer and systemd user service; Windows and macOS run from source with Python 3.10+ and native tools.</p>
         </div>
 
         <div class="setup-grid">
@@ -531,15 +669,23 @@
               <span class="step-num" aria-hidden="true">1</span>
               <div class="step-body">
                 <h3>Install on Linux (or run from source on Windows/macOS)</h3>
-                <p>On Linux, clone the repo and run the installer: it stages a private Python venv, installs a user service, starts it and rolls back cleanly if anything fails. On Windows and macOS, install the three requirements into a venv and run <code>python -m phonedeck</code> manually — no installer or service script is shipped yet.</p>
+                <p>On Linux, clone the repo and run the installer: it stages a private Python venv, installs a user service, starts it and rolls back cleanly if anything fails.</p>
                 <div class="codeblock">
                   <pre><code>git clone https://github.com/ViruTheVirusAnu/PhoneDeck.git
 cd PhoneDeck
 bash scripts/preflight.sh
 bash install.sh</code></pre>
-                  <button class="copy-btn" type="button" aria-label="Copy install commands">Copy</button>
+                  <button class="copy-btn" type="button" aria-label="Copy Linux install commands">Copy</button>
                 </div>
-                <p class="hint">Linux helpers: <code>playerctl</code> for media, <code>wl-clipboard</code> for clipboard, <code>kdotool</code> for app-triggered pages on KDE Wayland. PipeWire is required for output switching, the app mixer and Party audio. Windows/macOS use built-in native tools and run the CLI as <code>python -m phonedeck.cli ...</code>.</p>
+                <p class="hint">Linux helpers: <code>playerctl</code> for media, <code>wl-clipboard</code> for clipboard, <code>kdotool</code> for app-triggered pages on KDE Wayland. PipeWire is required for output switching, the app mixer and Party audio.</p>
+                <p>On Windows (PowerShell or Command Prompt) or macOS (Terminal), install Python 3.10+ and the three runtime dependencies into a venv, then start PhoneDeck manually — no installer or background service is shipped yet.</p>
+                <div class="codeblock codeblock--windows">
+                  <pre><code>python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m phonedeck</code></pre>
+                  <button class="copy-btn" type="button" aria-label="Copy Windows install commands">Copy</button>
+                </div>
+                <p class="hint">macOS uses <code>python3 -m venv .venv</code> and <code>.venv/bin/python -m phonedeck</code> instead. Both platforms run the laptop CLI as <code>python -m phonedeck.cli ...</code>.</p>
               </div>
             </li>
             <li class="step">
@@ -551,7 +697,7 @@ bash install.sh</code></pre>
                   <pre><code>phonedeck pair</code></pre>
                   <button class="copy-btn" type="button" aria-label="Copy pair command">Copy</button>
                 </div>
-                <p class="hint">Codes expire after five minutes and work once. Keep the phone and laptop on the same trusted Wi-Fi or VLAN.</p>
+                <p class="hint">Codes expire after five minutes and work once. Keep the phone and laptop on the same trusted Wi-Fi or VLAN. On Windows/macOS, run <code>python -m phonedeck.cli pair</code> (or <code>.\\.venv\\Scripts\\python.exe -m phonedeck.cli pair</code>) from the project folder.</p>
               </div>
             </li>
             <li class="step">
@@ -693,7 +839,7 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max (Linux)</code></pre>
       <div class="wrap faq-layout">
         <div class="faq-head" data-reveal>
           <p class="eyebrow">Questions</p>
-          <h2 id="faq-title">Good to know before you pair.</h2>
+          <h2 id="faq-title">PhoneDeck FAQ: Windows, Linux, privacy and setup.</h2>
           <p>Still curious? Open an issue or read the README on <a href="https://github.com/ViruTheVirusAnu/PhoneDeck" rel="noopener">GitHub</a>.</p>
         </div>
         <div class="faq-list" data-reveal>
@@ -712,6 +858,14 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max (Linux)</code></pre>
           <details>
             <summary>Is it really private?</summary>
             <p>By design: there is no cloud relay, account system, analytics or remote access. The server only answers private-network addresses, ignores forwarded headers and requires a paired token for device routes. Read the <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/SECURITY.md" rel="noopener">security policy</a> for the full model.</p>
+          </details>
+          <details>
+            <summary>Can I use PhoneDeck as a Stream Deck alternative on Windows?</summary>
+            <p>Yes. On Windows, PhoneDeck turns an Android phone into a Stream Deck-style control deck with multi-page keys, Start menu app launches, allowlisted macros, system media keys, master volume through Windows Core Audio, a PowerShell clipboard bridge, WAV/MCI soundboard, foreground-window page triggers and live Win32 telemetry. It runs manually from source with Python 3.10+; there is no Windows installer or background service yet. Linux-only PipeWire extras such as output switching, the per-app mixer and Party mode audio reactivity show an explicit Unavailable state.</p>
+          </details>
+          <details>
+            <summary>What extra features does PhoneDeck unlock on Linux?</summary>
+            <p>On Linux — built and tested on CachyOS with KDE Plasma, Wayland and PipeWire — PhoneDeck adds PipeWire output switching, a per-app volume mixer with saved scenes, Party mode audio reactivity and audio spectrum from the output monitor, Wi-Fi widget telemetry from <code>/proc/net/wireless</code>, and safe HP fan Auto/Max control on supported laptops with the optional helper. It installs with <code>install.sh</code> and runs as a systemd user service; media controls use <code>playerctl</code> and MPRIS with metadata and album art.</p>
           </details>
           <details>
             <summary>What is still beta?</summary>
@@ -738,12 +892,13 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max (Linux)</code></pre>
             <img src="favicon.svg" width="30" height="30" alt="" class="brand-mark">
             <span>PhoneDeck</span>
           </a>
-          <p>Your phone is the deck. A LAN-only, open-source control surface for your Linux, Windows or macOS desktop.</p>
+          <p>A LAN-only, open-source Android Stream Deck alternative for Windows, Linux and macOS desktops.</p>
           <p class="footer-fine">No cloud. No accounts. No trackers.</p>
         </div>
         <nav class="footer-col" aria-label="Site">
           <h3>Site</h3>
           <a href="#features">Features</a>
+          <a href="#platforms">Windows &amp; Linux support</a>
           <a href="#screens">Screenshots</a>
           <a href="#demo">UI preview</a>
           <a href="#setup">Install</a>
@@ -761,6 +916,7 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max (Linux)</code></pre>
         <nav class="footer-col" aria-label="Docs">
           <h3>Docs</h3>
           <a href="https://github.com/ViruTheVirusAnu/PhoneDeck#readme" rel="noopener">README</a>
+          <a href="https://github.com/ViruTheVirusAnu/PhoneDeck#platform-support" rel="noopener">Platform support</a>
           <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/SECURITY.md" rel="noopener">Security</a>
           <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/PRIVACY.md" rel="noopener">Privacy</a>
           <a href="https://github.com/ViruTheVirusAnu/PhoneDeck/blob/main/android/README.md" rel="noopener">Android guide</a>
@@ -769,7 +925,7 @@ phonedeck allow &lt;id&gt; thermal   # HP fan Auto/Max (Linux)</code></pre>
       </div>
       <div class="footer-bottom">
         <span>MIT © 2026 ViruTheVirusAnu</span>
-        <span>Built for Linux, Windows, macOS, Android and your own LAN.</span>
+        <span>Built for Windows, Linux, macOS, Android and your own LAN.</span>
       </div>
     </div>
   </footer>

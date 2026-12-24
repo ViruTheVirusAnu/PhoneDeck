@@ -422,9 +422,9 @@ code {
 
 h1 {
   margin: 0 0 20px;
-  font-size: clamp(2.9rem, 6.4vw, 5rem);
+  font-size: clamp(2.55rem, 4.9vw, 4.15rem);
   font-weight: 820;
-  line-height: 0.98;
+  line-height: 1.01;
   letter-spacing: -0.045em;
 }
 
@@ -1494,6 +1494,97 @@ html.modal-open {
   line-height: 1.6;
 }
 
+/* ---------- Platforms ---------- */
+
+.section--platforms {
+  padding-top: 0;
+}
+
+.platform-panel {
+  margin-bottom: 16px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: linear-gradient(180deg, var(--surface-2), var(--surface));
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.22);
+  -webkit-overflow-scrolling: touch;
+}
+
+.platform-table {
+  width: 100%;
+  min-width: 700px;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.platform-table caption {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--line);
+  color: #c9d5e2;
+  font-size: 0.92rem;
+  font-weight: 680;
+  letter-spacing: -0.005em;
+  text-align: left;
+}
+
+.platform-table th,
+.platform-table td {
+  padding: 12px 18px;
+  border-bottom: 1px solid rgba(42, 52, 65, 0.75);
+  text-align: left;
+  vertical-align: top;
+}
+
+.platform-table thead th {
+  background: rgba(13, 17, 23, 0.55);
+  color: #9fb0c2;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.platform-table tbody th {
+  width: 36%;
+  color: #d3dde8;
+  font-weight: 620;
+}
+
+.platform-table tbody td {
+  width: 32%;
+  color: #a9b6c5;
+}
+
+.platform-table tbody tr:last-child th,
+.platform-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.platform-table code {
+  font-size: 0.84em;
+}
+
+.platform-table strong {
+  color: #8be3b3;
+  font-weight: 700;
+}
+
+.table-note {
+  max-width: 900px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.platform-grid {
+  margin-top: 16px;
+}
+
 /* ---------- Setup ---------- */
 
 .setup-grid {
@@ -1550,10 +1641,13 @@ html.modal-open {
 }
 
 .step-body p.hint {
-  margin-bottom: 0;
   color: var(--muted);
   font-size: 12.5px;
   line-height: 1.6;
+}
+
+.step-body p.hint:last-child {
+  margin-bottom: 0;
 }
 
 .codeblock {
@@ -1578,6 +1672,10 @@ html.modal-open {
   line-height: 1;
   text-transform: uppercase;
   pointer-events: none;
+}
+
+.codeblock--windows::before {
+  content: "windows";
 }
 
 .codeblock pre {
