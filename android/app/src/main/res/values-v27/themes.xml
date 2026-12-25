@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- windowLightNavigationBar was added in API 27; MainActivity also updates it at runtime. -->
+    <style name="Theme.PhoneDeck" parent="Theme.PhoneDeck.Base">
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

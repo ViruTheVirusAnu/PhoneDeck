@@ -218,6 +218,127 @@ class AndroidShellTests(unittest.TestCase):
         self.assertNotIn("File", set_fullscreen)
         self.assertNotIn("webview.loadUrl", set_fullscreen)
 
+    def test_native_toolbar_is_branded_compact_and_keeps_addresses_in_details(self):
+        for layout in ("layout/activity_main.xml", "layout-w600dp/activity_main.xml"):
+            text = (APP / "res" / layout).read_text(encoding="utf-8")
+            for token in (
+                'android:id="@+id/toolbar"',
+                'android:id="@+id/toolbar_mark"',
+                'android:id="@+id/toolbar_title"',
+                'android:text="@string/app_name"',
+                'android:id="@+id/toolbar_status"',
+                'android:text="@string/status_not_connected"',
+                'android:tag="shell_bg"',
+            ):
+                self.assertIn(token, text, f"{layout} missing {token}")
+        self.assertNotIn("b.toolbarTitle.text", self.activity)
+        self.assertIn("R.string.status_connected_to", self.activity)
+        self.assertIn("b.errorDetail.text = getString(R.string.error_detail, target)", self.activity)
+        self.assertIn('app:popupTheme="@style/ThemeOverlay.PhoneDeck.Popup.Dark"', (APP / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8"))
+        self.assertIn('android:maxWidth="196dp"', (APP / "res" / "layout" / "activity_main.xml").read_text(encoding="utf-8"))
+
+    def test_theme_and_connection_state_sync_without_reload_for_new_and_old_web_ui(self):
+        core_js = (REPO_ROOT / "phonedeck" / "web" / "js" / "core.js").read_text(encoding="utf-8")
+        main_js = (REPO_ROOT / "phonedeck" / "web" / "js" / "main.js").read_text(encoding="utf-8")
+        self.assertIn('typeof bridge.setTheme === "function"', core_js)
+        self.assertIn("bridge.setTheme(effective)", core_js)
+        self.assertIn('document.documentElement.dataset.nativeShell = "2"', main_js)
+        self.assertIn("function syncNativeConnection", self.conn_js)
+        self.assertIn('typeof NATIVE.setConnection !== "function"', self.conn_js)
+        self.assertIn("syncNativeConnection(state)", self.conn_js)
+        self.assertIn('syncNativeConnection("connecting", "")', self.conn_js)
+        for hook in ("fun setTheme(theme: String?)", "fun setConnection(state: String?, host: String?)"):
+            self.assertIn(hook, self.activity)
+        self.assertIn("installLegacySyncFallback()", self.activity)
+        self.assertIn("root.dataset.nativeShell", self.activity)
+        self.assertIn("bridge.setTheme(root.dataset.theme)", self.activity)
+        # State sync must not reload the page, touch tokens, or navigate the WebView.
+        bridge = self.activity.split("private inner class NativeBridge", 1)[1].split(
+            "private inner class PhoneDeckClient", 1)[0]
+        sync = bridge.split("fun setTheme", 1)[1]
+        for forbidden in ("tokens.", "hosts.", "loadUrl", "reload", "File"):
+            self.assertNotIn(forbidden, sync)
+        # syncNativeConnection is guarded so normal browsers and older shells keep working.
+        start = self.conn_js.index("function syncNativeConnection")
+        body = self.conn_js[start:self.conn_js.index("\n}", start) + 2]
+        self.assertNotIn("WebSocket", body)
+        self.assertNotIn("location", body)
+
+    def test_shell_theme_palettes_cover_all_theme_modes_and_keep_bar_icons_readable(self):
+        for mode in ('"dark", "light", "aura", "techno"', '"system"', '"dark" to ShellPalette', '"light" to ShellPalette',
+                     '"aura" to ShellPalette', '"techno" to ShellPalette'):
+            self.assertIn(mode, self.activity)
+        for token in (
+            "controller.isAppearanceLightStatusBars = p.light",
+            "controller.isAppearanceLightNavigationBars = p.light",
+            "window.statusBarColor = p.bg",
+            "window.navigationBarColor = p.bg",
+            "window.isNavigationBarContrastEnforced = false",
+            "R.style.ThemeOverlay_PhoneDeck_Popup_Light",
+            "R.style.ThemeOverlay_PhoneDeck_Popup_Dark",
+        ):
+            self.assertIn(token, self.activity)
+        # Native token values mirror the web themes (dark/light/aura/techno) so bars and shell match.
+        for hex_value in ("0xFF0D1117", "0xFFF3F5F8", "0xFF04060C", "0xFF030608",
+                           "0xFF62A8FF", "0xFF1560D4", "0xFF6EE7FF", "0xFF22D3EE"):
+            self.assertIn(hex_value, self.activity)
+
+    def test_system_bar_insets_are_consumed_once_and_focus_restore_keeps_chrome(self):
+        for token in (
+            "WindowCompat.setDecorFitsSystemWindows(window, false)",
+            "ViewCompat.setOnApplyWindowInsetsListener(b.root)",
+            "insets.getInsets(WindowInsetsCompat.Type.displayCutout())",
+            "WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()",
+            "val ime = insets.getInsets(WindowInsetsCompat.Type.ime())",
+            "view.setPadding(safe.left, safe.top, safe.right, maxOf(safe.bottom, ime.bottom))",
+            "WindowInsetsCompat.CONSUMED",
+            "ViewCompat.requestApplyInsets(b.root)",
+            "if (fullscreen) applyWindowChrome()",
+            "override fun onWindowFocusChanged(hasFocus: Boolean)",
+        ):
+            self.assertIn(token, self.activity)
+        self.assertEqual(
+            self.activity.count("WindowInsetsCompat.CONSUMED"), 1,
+            "root insets must be consumed once so WebView safe-area tokens never double-pad"
+        )
+        for layout in ("layout/activity_main.xml", "layout-w600dp/activity_main.xml"):
+            text = (APP / "res" / layout).read_text(encoding="utf-8")
+            self.assertIn('android:tag="shell_bg"', text)
+            self.assertIn('android:id="@+id/web_container"', text)
+            self.assertIn('android:id="@+id/error_view"', text)
+        # Material 3 / API 35 opt-outs for transparent system bars are part of the theme.
+        themes = (APP / "res" / "values" / "themes.xml").read_text(encoding="utf-8")
+        self.assertIn("android:statusBarColor", themes)
+        self.assertIn("android:navigationBarColor", themes)
+        self.assertIn("android:windowLightStatusBar", themes)
+        v27 = (APP / "res" / "values-v27" / "themes.xml").read_text(encoding="utf-8")
+        self.assertIn("android:windowLightNavigationBar", v27)
+        cutout = (APP / "res" / "values-v28" / "themes.xml").read_text(encoding="utf-8")
+        self.assertIn("android:windowLightNavigationBar", cutout)
+        self.assertIn("android:windowLayoutInDisplayCutoutMode", cutout)
+        self.assertIn("shortEdges", cutout)
+
+    def test_connect_screen_surfaces_polished_instructions_controls_and_errors(self):
+        for layout in ("layout/activity_main.xml", "layout-w600dp/activity_main.xml"):
+            text = (APP / "res" / layout).read_text(encoding="utf-8")
+            for token in (
+                'android:id="@+id/connect_content"',
+                'android:id="@+id/host_input"',
+                'android:tag="shell_input"',
+                'android:background="@drawable/bg_input"',
+                'android:tag="shell_card"',
+                'android:drawableStart="@drawable/ic_qr"',
+                'android:drawableStart="@drawable/ic_laptop"',
+                'android:id="@+id/connect_error"',
+                'android:id="@+id/error_detail"',
+                'android:visibility="gone"',
+            ):
+                self.assertIn(token, text, f"{layout} missing {token}")
+        self.assertIn("private fun setConnectError(message: String)", self.activity)
+        self.assertIn("setConnectError(getString(R.string.bad_address))", self.activity)
+        self.assertIn('setConnectError("")', self.activity)
+        self.assertIn("b.connectError.visibility = if (message.isEmpty()) View.GONE else View.VISIBLE", self.activity)
+
     def test_ci_builds_debug_and_publishes_signed_releases(self):
         workflow = WORKFLOW.read_text(encoding="utf-8")
         self.assertIn("assembleDebug", workflow)

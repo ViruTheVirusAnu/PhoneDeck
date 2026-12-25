@@ -326,6 +326,10 @@ export function applyTheme() {
   const meta = $('meta[name="theme-color"]');
   if (meta) meta.setAttribute("content", effective === "light" ? "#f3f5f8"
     : effective === "aura" ? "#04060c" : effective === "techno" ? "#030608" : "#0d1117");
+  try {
+    const bridge = window.PhoneDeckNative;
+    if (bridge && typeof bridge.setTheme === "function") bridge.setTheme(effective);
+  } catch { /* older Android shell or a normal browser: the web theme still applies */ }
 }
 export function setTheme(mode) {
   try {

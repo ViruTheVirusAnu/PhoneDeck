@@ -1,9 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="bg">#0D1117</color>
-    <color name="surface">#161B22</color>
-    <color name="text">#E6EDF3</color>
-    <color name="muted">#8B949E</color>
+    <color name="surface">#151B23</color>
+    <color name="surface_2">#1C242E</color>
+    <color name="line">#2A3441</color>
+    <color name="text">#E8EDF3</color>
+    <color name="muted">#9AA7B5</color>
     <color name="accent">#62A8FF</color>
+    <color name="accent_ink">#06121F</color>
+    <color name="ok">#52C58A</color>
+    <color name="warn">#F0B24A</color>
     <color name="danger">#FF7A7A</color>
+
+    <!-- Light-theme popup overlay tokens; runtime shell colours come from ShellPalette. -->
+    <color name="light_bg">#F3F5F8</color>
+    <color name="light_surface">#FFFFFF</color>
+    <color name="light_text">#121A23</color>
+    <color name="light_muted">#536070</color>
+    <color name="light_accent">#1560D4</color>
 </resources>

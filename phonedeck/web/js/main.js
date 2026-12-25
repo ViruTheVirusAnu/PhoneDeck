@@ -157,8 +157,12 @@ if (pairCode) {
 document.addEventListener("visibilitychange", () => { if (!document.hidden) conn.ensureConnected(); });
 window.addEventListener("online", () => conn.ensureConnected());
 
-/* The Android shell supplies its own toolbar; skip the duplicate web header there. */
-if (typeof window.PhoneDeckNative !== "undefined") document.documentElement.classList.add("native-app");
+/* The Android shell supplies its own toolbar; skip the duplicate web header there.
+   nativeShell tells the shell this page already pushes theme/connection state itself. */
+if (typeof window.PhoneDeckNative !== "undefined") {
+  document.documentElement.classList.add("native-app");
+  document.documentElement.dataset.nativeShell = "2";
+}
 
 applyTheme();
 applyDeckMode();

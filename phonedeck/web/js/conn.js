@@ -4,6 +4,11 @@ import { S, bus, toast } from "./core.js";
 const TOKEN_KEY = "phonedeck.token";   // browser fallback; the Android shell uses the native store
 /* The Android shell exposes a Keystore-backed store. A normal browser has no bridge and keeps localStorage. */
 const NATIVE = (() => { try { return window.PhoneDeckNative || null; } catch { return null; } })();
+/* Presentation-only toolbar summary for the Android shell; older shells do not expose it. */
+function syncNativeConnection(state = S.conn, host = S.host) {
+  if (!NATIVE || typeof NATIVE.setConnection !== "function") return;
+  try { NATIVE.setConnection(state, host || ""); } catch { /* older shell: the web UI still works */ }
+}
 export const token = () => {
   try {
     if (NATIVE) {
@@ -33,6 +38,7 @@ const pending = new Map();
 function setConn(state, message = "") {
   S.conn = state;
   S.connMsg = message;
+  syncNativeConnection(state);
   bus.emit("conn");
 }
 function stopHeartbeat() { clearInterval(hb); hb = null; }
@@ -55,6 +61,7 @@ export function forgetLocally(message) {
                      connMsg: "", retryAt: 0, lastSync: 0, levels: null });
   S.conn = "connecting";
   retry = 0;
+  syncNativeConnection("connecting", "");
   bus.emit("unpaired", message);
 }
 

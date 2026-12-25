@@ -5,6 +5,7 @@
     <string name="connect_step_install">1. Install PhoneDeck on your laptop (see the project README).</string>
     <string name="connect_step_pair">2. On the laptop, run: phonedeck pair</string>
     <string name="connect_step_address">3. Enter the laptop address, then enter the 6-digit code on the pairing screen.</string>
+    <string name="address_label">Laptop address</string>
     <string name="host_hint">192.168.0.42:8765</string>
     <string name="connect">Connect</string>
     <string name="saved_laptops">Saved laptops</string>
@@ -14,6 +15,7 @@
     <string name="bad_address">Use an address like 192.168.0.42 or laptop.local:8765</string>
     <string name="unreachable_title">Can\'t reach the laptop</string>
     <string name="unreachable_body">Check that the laptop is on, PhoneDeck is running, and both devices are on the same Wi-Fi.</string>
+    <string name="error_detail">Address: %1$s</string>
     <string name="retry">Try again</string>
     <string name="change_laptop">Change laptop</string>
     <string name="reload">Reload</string>
@@ -23,6 +25,12 @@
     <string name="about_body">PhoneDeck Android companion %1$s\n\nPhoneDeck runs on your laptop and stays on your local Wi-Fi. The app does not use accounts or a cloud service.</string>
     <string name="ok">OK</string>
     <string name="android_app">Android app</string>
+    <string name="status_not_connected">Not connected</string>
+    <string name="status_connecting">Connecting…</string>
+    <string name="status_connected">Connected</string>
+    <string name="status_connected_to">Connected · %1$s</string>
+    <string name="status_reconnecting">Reconnecting…</string>
+    <string name="status_unreachable">Laptop unreachable</string>
     <string name="scan_qr">Scan QR code</string>
     <string name="scan_instruction">Point the camera at the QR code shown by phonedeck pair.</string>
     <string name="scan_permission_denied">Camera access is needed to scan the pairing QR code. You can still enter the address and code by hand.</string>
